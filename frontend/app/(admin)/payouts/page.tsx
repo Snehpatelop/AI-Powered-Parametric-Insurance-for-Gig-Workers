@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Download, Filter } from "lucide-react";
+import { Download } from "lucide-react";
 import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
 import { mockTimelinePayouts, EVENT_ICONS, formatINR } from "@/lib/mock-data";
 

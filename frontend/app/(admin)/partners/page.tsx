@@ -1,233 +1,403 @@
+// "use client";
+
+// import { motion } from "framer-motion";
+// import { Users, Building2, MapPin, Search, Plus, Filter, UserPlus } from "lucide-react";
+// import { mockPartners, topZonesData } from "@/lib/mock-data";
+
+// export default function PartnersPage() {
+//   return (
+//     <div className="max-w-6xl mx-auto space-y-6">
+//       {/* Header / Stats */}
+//       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+//         <motion.div 
+//           initial={{ opacity: 0, y: 20 }}
+//           animate={{ opacity: 1, y: 0 }}
+//           className="bg-white p-6 rounded-2xl shadow-card border border-slate-100"
+//         >
+//           <div className="flex items-center gap-4">
+//             <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600">
+//               <Users className="w-6 h-6" />
+//             </div>
+//             <div>
+//               <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Total Partners</p>
+//               <p className="text-2xl font-bold text-navy">42,842</p>
+//             </div>
+//           </div>
+//         </motion.div>
+
+//         <motion.div 
+//           initial={{ opacity: 0, y: 20 }}
+//           animate={{ opacity: 1, y: 0 }}
+//           transition={{ delay: 0.1 }}
+//           className="bg-white p-6 rounded-2xl shadow-card border border-slate-100"
+//         >
+//           <div className="flex items-center gap-4">
+//             <div className="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center text-orange-600">
+//               <Building2 className="w-6 h-6" />
+//             </div>
+//             <div>
+//               <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Active Fleets</p>
+//               <p className="text-2xl font-bold text-navy">124</p>
+//             </div>
+//           </div>
+//         </motion.div>
+
+//         <motion.div 
+//           initial={{ opacity: 0, y: 20 }}
+//           animate={{ opacity: 1, y: 0 }}
+//           transition={{ delay: 0.2 }}
+//           className="bg-white p-6 rounded-2xl shadow-card border border-slate-100"
+//         >
+//           <div className="flex items-center gap-4">
+//             <div className="w-12 h-12 rounded-xl bg-navy/10 flex items-center justify-center text-navy">
+//               <MapPin className="w-6 h-6" />
+//             </div>
+//             <div>
+//               <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Zones Covered</p>
+//               <p className="text-2xl font-bold text-navy">892</p>
+//             </div>
+//           </div>
+//         </motion.div>
+//       </div>
+
+//       {/* Main Grid */}
+//       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+//         {/* Partners Table */}
+//         <div className="lg:col-span-2 space-y-4">
+//           <div className="flex items-center justify-between">
+//             <h2 className="text-lg font-bold text-navy">Service Partners</h2>
+//             <div className="flex items-center gap-2">
+//               <div className="relative">
+//                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-secondary" />
+//                 <input 
+//                   type="text"
+//                   placeholder="Search name, phone..."
+//                   className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy/10 w-64"
+//                 />
+//               </div>
+//               <button className="p-2 bg-white border border-slate-200 rounded-lg text-ink-secondary hover:bg-slate-50">
+//                 <Filter className="w-4 h-4" />
+//               </button>
+//               <button className="flex items-center gap-2 px-4 py-2 bg-navy text-white rounded-lg text-sm font-medium hover:bg-navy/90 transition-colors">
+//                 <Plus className="w-4 h-4" />
+//                 Add Partner
+//               </button>
+//             </div>
+//           </div>
+
+//           <div className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden">
+//             <div className="overflow-x-auto">
+//               <table className="w-full text-left border-collapse">
+//                 <thead>
+//                   <tr className="bg-slate-50">
+//                     <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Name/Contact</th>
+//                     <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Status</th>
+//                     <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Join Date</th>
+//                     <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Metrics</th>
+//                   </tr>
+//                 </thead>
+//                 <tbody className="divide-y divide-slate-100">
+//                   {mockPartners.map((partner) => (
+//                     <motion.tr 
+//                       key={partner.id}
+//                       initial={{ opacity: 0 }}
+//                       animate={{ opacity: 1 }}
+//                       className="hover:bg-slate-50 transition-colors"
+//                     >
+//                       <td className="px-6 py-4">
+//                         <div className="flex items-center gap-3">
+//                           <div className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-navy">
+//                             {partner.name.split(" ").map(n => n[0]).join("")}
+//                           </div>
+//                           <div>
+//                             <p className="text-sm font-bold text-navy">{partner.name}</p>
+//                             <p className="text-xs text-ink-secondary">{partner.phone}</p>
+//                           </div>
+//                         </div>
+//                       </td>
+//                       <td className="px-6 py-4">
+//                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+//                           partner.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'
+//                         }`}>
+//                           {partner.status}
+//                         </span>
+//                       </td>
+//                       <td className="px-6 py-4">
+//                         <p className="text-xs text-ink-secondary font-medium">{partner.joined}</p>
+//                       </td>
+//                       <td className="px-6 py-4">
+//                         <div className="flex flex-col gap-1">
+//                           <div className="flex items-center justify-between text-[10px]">
+//                             <span className="text-ink-secondary">Trust Score</span>
+//                             <span className="font-bold text-navy">{partner.trustScore}%</span>
+//                           </div>
+//                           <div className="w-24 h-1 bg-slate-100 rounded-full overflow-hidden">
+//                             <div 
+//                               className="h-full bg-navy rounded-full"
+//                               style={{ width: `${partner.trustScore}%` }}
+//                             />
+//                           </div>
+//                         </div>
+//                       </td>
+//                     </motion.tr>
+//                   ))}
+//                 </tbody>
+//               </table>
+//             </div>
+//             <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between">
+//               <span className="text-xs text-ink-secondary">Showing 10 of 42,842 partners</span>
+//               <div className="flex gap-2">
+//                 <button className="px-3 py-1 text-xs border border-slate-200 rounded-md hover:bg-slate-50">Prev</button>
+//                 <button className="px-3 py-1 text-xs border border-slate-200 rounded-md bg-navy text-white">Next</button>
+//               </div>
+//             </div>
+//           </div>
+//         </div>
+
+//         {/* Sidebar - Hot Zones */}
+//         <div className="space-y-6">
+//           <div className="bg-white p-6 rounded-2xl shadow-card border border-slate-100">
+//             <h3 className="font-bold text-navy mb-4">Top Growth Zones</h3>
+//             <div className="space-y-4">
+//               {topZonesData.map((zone) => (
+//                 <div key={zone.zone} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+//                   <div className="flex items-center gap-3">
+//                     <span className="text-xs font-mono font-bold bg-white px-2 py-1 rounded border border-slate-200 uppercase">
+//                       {zone.zone}
+//                     </span>
+//                     <div>
+//                       <p className="text-xs font-bold text-navy">{zone.count.toLocaleString()} Partners</p>
+//                       <p className="text-[10px] text-ink-secondary uppercase tracking-tighter">Avg Risk: Low</p>
+//                     </div>
+//                   </div>
+//                   <div className="text-right">
+//                     <p className="text-xs font-bold text-green-600">+{zone.growth}%</p>
+//                   </div>
+//                 </div>
+//               ))}
+//             </div>
+//             <button className="w-full mt-4 py-3 text-sm font-bold text-navy border border-navy/10 rounded-xl hover:bg-slate-50">
+//               View Growth Analytics
+//             </button>
+//           </div>
+
+//           <div className="bg-orange-500 rounded-2xl p-6 text-white relative overflow-hidden">
+//             <div className="absolute top-0 right-0 w-32 h-32 bg-white/20 rounded-full -mr-16 -mt-16 blur-2xl" />
+//             <div className="relative z-10">
+//               <UserPlus className="w-8 h-8 mb-4" />
+//               <h3 className="font-bold text-lg">Partner Onboarding</h3>
+//               <p className="text-sm opacity-90 mb-6">Automate your KYC process for sub-fleets with our API integration.</p>
+//               <button className="w-full py-3 bg-white text-orange-600 rounded-xl text-sm font-bold shadow-lg">
+//                 Documentation
+//               </button>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     </div>
+//   );
+// }
+
+
 "use client";
 
-import { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Search, Eye, Ban, Flag, Download, Bell, ChevronLeft, ChevronRight } from "lucide-react";
-import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
-import RiskTierPill from "@/components/gridguard/RiskTierPill";
-import { mockPartners, CITIES, PLATFORMS, type Partner } from "@/lib/mock-data";
-
-const STATUS_STYLES: Record<string, string> = {
-  active: "bg-green-100 text-green-700",
-  suspended: "bg-red-100 text-red-700",
-  pending: "bg-amber-100 text-amber-700",
-};
+import { motion } from "framer-motion";
+import { Users, Building2, MapPin, Search, Plus, Filter, UserPlus } from "lucide-react";
+import { mockPartners, topZonesData } from "@/lib/mock-data";
 
 export default function PartnersPage() {
-  const [search, setSearch] = useState("");
-  const [cityFilter, setCityFilter] = useState<string>("");
-  const [riskFilter, setRiskFilter] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(10);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  const filtered = useMemo(() => {
-    return mockPartners.filter((p) => {
-      if (search) {
-        const q = search.toLowerCase();
-        if (!p.name.toLowerCase().includes(q) && !p.deviceId.toLowerCase().includes(q) && !p.email.toLowerCase().includes(q)) return false;
-      }
-      if (cityFilter && p.city !== cityFilter) return false;
-      if (riskFilter && p.riskTier !== riskFilter) return false;
-      if (statusFilter && p.status !== statusFilter) return false;
-      return true;
-    });
-  }, [search, cityFilter, riskFilter, statusFilter]);
-
-  const totalPages = Math.ceil(filtered.length / perPage);
-  const paged = filtered.slice((page - 1) * perPage, page * perPage);
-
-  const toggleSelect = (id: string) => {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    setSelected(next);
-  };
-
-  const toggleAll = () => {
-    if (selected.size === paged.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(paged.map((p) => p.id)));
-    }
-  };
-
-  const exportCSV = () => {
-    const headers = "Name,Device ID,Email,City,Platform,Zone,Risk,Premium,Status\n";
-    const rows = filtered.map(p =>
-      `${p.name},${p.deviceId},${p.email},${p.city},${p.platform},${p.zone},${p.riskTier},₹${p.premium},${p.status}`
-    ).join("\n");
-    const blob = new Blob([headers + rows], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = "partners.csv"; a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold text-ink-primary">Partners</h1>
-        <span className="text-sm text-ink-muted">{filtered.length} total</span>
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header / Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white p-6 rounded-2xl shadow-card border border-slate-100"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600">
+              <Users className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Total Partners</p>
+              <p className="text-2xl font-bold text-navy">42,842</p>
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="bg-white p-6 rounded-2xl shadow-card border border-slate-100"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center text-orange-600">
+              <Building2 className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Active Fleets</p>
+              <p className="text-2xl font-bold text-navy">124</p>
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="bg-white p-6 rounded-2xl shadow-card border border-slate-100"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-navy/10 flex items-center justify-center text-navy">
+              <MapPin className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Zones Covered</p>
+              <p className="text-2xl font-bold text-navy">892</p>
+            </div>
+          </div>
+        </motion.div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3 mb-4">
-        <div className="relative flex-1 min-w-[200px] max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
-          <input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search name, device ID, email..."
-            className="w-full h-10 pl-9 pr-4 rounded-lg bg-white border border-gray-200 text-sm focus:ring-2 focus:ring-navy/20 focus:border-navy outline-none"
-          />
-        </div>
-        <select
-          value={cityFilter}
-          onChange={(e) => { setCityFilter(e.target.value); setPage(1); }}
-          className="h-10 px-3 rounded-lg bg-white border border-gray-200 text-sm outline-none"
-        >
-          <option value="">All Cities</option>
-          {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <select
-          value={riskFilter}
-          onChange={(e) => { setRiskFilter(e.target.value); setPage(1); }}
-          className="h-10 px-3 rounded-lg bg-white border border-gray-200 text-sm outline-none"
-        >
-          <option value="">All Risk</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="h-10 px-3 rounded-lg bg-white border border-gray-200 text-sm outline-none"
-        >
-          <option value="">All Status</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-          <option value="pending">Pending</option>
-        </select>
-      </div>
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Partners Table */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-navy">Service Partners</h2>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-secondary" />
+                <input
+                  type="text"
+                  placeholder="Search name, phone..."
+                  className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy/10 w-64"
+                />
+              </div>
+              <button className="p-2 bg-white border border-slate-200 rounded-lg text-ink-secondary hover:bg-slate-50">
+                <Filter className="w-4 h-4" />
+              </button>
+              <button className="flex items-center gap-2 px-4 py-2 bg-navy text-white rounded-lg text-sm font-medium hover:bg-navy/90 transition-colors">
+                <Plus className="w-4 h-4" />
+                Add Partner
+              </button>
+            </div>
+          </div>
 
-      {/* Bulk toolbar */}
-      <AnimatePresence>
-        {selected.size > 0 && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="bg-navy rounded-xl mb-4 overflow-hidden"
-          >
-            <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-white text-sm font-medium">{selected.size} selected</span>
+          <div className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50">
+                    <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Name/Contact</th>
+                    <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Status</th>
+                    <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Join Date</th>
+                    <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Metrics</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {mockPartners.slice(0, 10).map((partner) => (
+                    <motion.tr
+                      key={partner.id}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="hover:bg-slate-50 transition-colors"
+                    >
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-navy">
+                            {partner.name.split(" ").map((n) => n[0]).join("")}
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-navy">{partner.name}</p>
+                            <p className="text-xs text-ink-secondary">{partner.phone}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            partner.status === "active"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {partner.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="text-xs text-ink-secondary font-medium">{partner.joined}</p>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="text-ink-secondary">Trust Score</span>
+                            <span className="font-bold text-navy">{partner.trustScore}%</span>
+                          </div>
+                          <div className="w-24 h-1 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-navy rounded-full"
+                              style={{ width: `${partner.trustScore}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between">
+              <span className="text-xs text-ink-secondary">Showing 10 of 42,842 partners</span>
               <div className="flex gap-2">
-                <button onClick={exportCSV} className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-xs rounded-lg hover:bg-white/20 transition">
-                  <Download className="w-3.5 h-3.5" /> Export CSV
-                </button>
-                <button className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/20 text-red-300 text-xs rounded-lg hover:bg-red-500/30 transition">
-                  <Ban className="w-3.5 h-3.5" /> Suspend
-                </button>
-                <button className="flex items-center gap-1.5 px-3 py-1.5 bg-amber/20 text-amber-light text-xs rounded-lg hover:bg-amber/30 transition">
-                  <Bell className="w-3.5 h-3.5" /> Notify
-                </button>
+                <button className="px-3 py-1 text-xs border border-slate-200 rounded-md hover:bg-slate-50">Prev</button>
+                <button className="px-3 py-1 text-xs border border-slate-200 rounded-md bg-navy text-white">Next</button>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Table */}
-      <div className="bg-white rounded-2xl shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-gray-100">
-                <th className="p-3 text-left">
-                  <input type="checkbox" checked={selected.size === paged.length && paged.length > 0}
-                    onChange={toggleAll} className="rounded" />
-                </th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Name</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Zone</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">City</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Risk</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Premium</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Last Payout</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Status</th>
-                <th className="p-3 text-left font-semibold text-ink-muted text-xs uppercase">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map((p) => (
-                <tr key={p.id} className="border-b border-gray-50 hover:bg-surface/50 transition">
-                  <td className="p-3">
-                    <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleSelect(p.id)} className="rounded" />
-                  </td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-navy/10 flex items-center justify-center text-xs font-bold text-navy">
-                        {p.name.split(" ").map(n => n[0]).join("")}
-                      </div>
-                      <div>
-                        <p className="font-medium text-ink-primary">{p.name}</p>
-                        <p className="text-xs text-ink-muted font-mono">{p.deviceId}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-3"><ZoneHexBadge zone={p.zone} /></td>
-                  <td className="p-3">
-                    <span className="text-ink-primary">{p.city}</span>
-                    <span className="ml-1">{PLATFORMS.find(pl => pl.name === p.platform)?.emoji}</span>
-                  </td>
-                  <td className="p-3"><RiskTierPill tier={p.riskTier} /></td>
-                  <td className="p-3 font-medium text-ink-primary">₹{p.premium}</td>
-                  <td className="p-3 text-ink-muted">{p.lastPayout}</td>
-                  <td className="p-3">
-                    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[p.status]}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${
-                        p.status === "active" ? "bg-green-500" : p.status === "suspended" ? "bg-red-500" : "bg-amber-500"
-                      }`} />
-                      {p.status.charAt(0).toUpperCase() + p.status.slice(1)}
-                    </span>
-                  </td>
-                  <td className="p-3">
-                    <div className="flex gap-1">
-                      <button className="p-1.5 rounded-lg hover:bg-surface transition" title="View"><Eye className="w-4 h-4 text-ink-muted" /></button>
-                      <button className="p-1.5 rounded-lg hover:bg-red-50 transition" title="Suspend"><Ban className="w-4 h-4 text-red-400" /></button>
-                      <button className="p-1.5 rounded-lg hover:bg-amber-50 transition" title="Flag"><Flag className="w-4 h-4 text-amber" /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          </div>
         </div>
 
-        {/* Pagination */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-sm text-ink-muted">
-            <span>Rows:</span>
-            <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }}
-              className="h-8 px-2 rounded border border-gray-200 text-sm outline-none">
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
+        {/* Sidebar - Hot Zones */}
+        <div className="space-y-6">
+          <div className="bg-white p-6 rounded-2xl shadow-card border border-slate-100">
+            <h3 className="font-bold text-navy mb-4">Top Growth Zones</h3>
+            <div className="space-y-4">
+              {topZonesData.map((zone) => (
+                <div key={zone.zone} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-mono font-bold bg-white px-2 py-1 rounded border border-slate-200 uppercase">
+                      {zone.zone}
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-navy">{zone.count.toLocaleString()} Partners</p>
+                      <p className="text-[10px] text-ink-secondary uppercase tracking-tighter">Avg Risk: Low</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs font-bold text-green-600">+{zone.growth}%</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button className="w-full mt-4 py-3 text-sm font-bold text-navy border border-navy/10 rounded-xl hover:bg-slate-50">
+              View Growth Analytics
+            </button>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-ink-muted">
-              Page {page} of {totalPages}
-            </span>
-            <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
-              className="p-1.5 rounded-lg hover:bg-surface disabled:opacity-30 transition">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}
-              className="p-1.5 rounded-lg hover:bg-surface disabled:opacity-30 transition">
-              <ChevronRight className="w-4 h-4" />
-            </button>
+
+          <div className="bg-orange-500 rounded-2xl p-6 text-white relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/20 rounded-full -mr-16 -mt-16 blur-2xl" />
+            <div className="relative z-10">
+              <UserPlus className="w-8 h-8 mb-4" />
+              <h3 className="font-bold text-lg">Partner Onboarding</h3>
+              <p className="text-sm opacity-90 mb-6">
+                Automate your KYC process for sub-fleets with our API integration.
+              </p>
+              <button className="w-full py-3 bg-white text-orange-600 rounded-xl text-sm font-bold shadow-lg">
+                Documentation
+              </button>
+            </div>
           </div>
         </div>
       </div>

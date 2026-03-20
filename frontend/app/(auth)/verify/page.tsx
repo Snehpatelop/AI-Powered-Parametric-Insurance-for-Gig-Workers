@@ -48,6 +48,7 @@ export default function VerifyPage() {
         verifyOtp(code);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otp]);
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent) => {

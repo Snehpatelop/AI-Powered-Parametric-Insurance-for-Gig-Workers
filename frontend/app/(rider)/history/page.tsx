@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
-import { Check, ArrowRight } from "lucide-react";
+import { Check } from "lucide-react";
 import PayoutCard from "@/components/gridguard/PayoutCard";
 import { mockPayouts, EVENT_ICONS } from "@/lib/mock-data";
 import Link from "next/link";

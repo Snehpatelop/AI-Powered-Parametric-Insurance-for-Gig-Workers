@@ -6,7 +6,7 @@ import WorkabilityGauge from "@/components/gridguard/WorkabilityGauge";
 import ConnectionStatus from "@/components/gridguard/ConnectionStatus";
 import MockWalletBadge from "@/components/gridguard/MockWalletBadge";
 import PayoutCard from "@/components/gridguard/PayoutCard";
-import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
+
 import { mockPayouts, weeklyForecast } from "@/lib/mock-data";
 
 export default function DashboardPage() {

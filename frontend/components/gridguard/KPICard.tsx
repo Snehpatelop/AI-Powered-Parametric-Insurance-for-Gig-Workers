@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { LucideIcon } from "lucide-react";
 
@@ -18,26 +17,6 @@ interface KPICardProps {
 export default function KPICard({
   title, value, change, changeType, icon: Icon, iconColor, sparklineData,
 }: KPICardProps) {
-  const [count, setCount] = useState(0);
-  const numericValue = parseFloat(value.replace(/[^0-9.]/g, ""));
-
-  useEffect(() => {
-    const duration = 1000;
-    const steps = 30;
-    const increment = numericValue / steps;
-    let current = 0;
-    const timer = setInterval(() => {
-      current += increment;
-      if (current >= numericValue) {
-        setCount(numericValue);
-        clearInterval(timer);
-      } else {
-        setCount(current);
-      }
-    }, duration / steps);
-    return () => clearInterval(timer);
-  }, [numericValue]);
-
   const sparkData = sparklineData?.map((v, i) => ({ v, i })) || [];
 
   return (

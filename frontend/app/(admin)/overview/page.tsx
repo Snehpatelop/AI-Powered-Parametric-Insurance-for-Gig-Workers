@@ -3,12 +3,12 @@
 import { motion } from "framer-motion";
 import { Users, CreditCard, TrendingDown, AlertTriangle } from "lucide-react";
 import {
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Area, AreaChart, Legend,
 } from "recharts";
 import KPICard from "@/components/gridguard/KPICard";
 import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
-import { generateLossRatioData, generatePremiumPayoutData, mockPayouts, formatINR } from "@/lib/mock-data";
+import { generateLossRatioData, generatePremiumPayoutData, formatINR } from "@/lib/mock-data";
 
 const lossRatioData = generateLossRatioData(30);
 const premiumPayoutData = generatePremiumPayoutData(8);
@@ -61,120 +61,50 @@ export default function OverviewPage() {
           />
           <KPICard
             title="Loss Ratio"
-            value="54%"
-            change="-2% ↓"
-            changeType="positive"
+            value="54.2%"
+            change="-2.1% ↓"
+            changeType="negative"
             icon={TrendingDown}
             iconColor="bg-amber-100 text-amber-600"
             sparklineData={sparkline3}
           />
           <KPICard
-            title="Fraud Flags"
-            value="3"
-            change="+1 ↑"
-            changeType="negative"
+            title="System Load"
+            value="Low"
+            change="Stable"
+            changeType="positive"
             icon={AlertTriangle}
             iconColor="bg-red-100 text-red-600"
             sparklineData={sparkline4}
           />
         </div>
 
-        {/* Live Heatmap */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="bg-gray-900 rounded-2xl overflow-hidden mb-6 relative"
-          style={{ height: 320 }}
-        >
-          <div className="absolute inset-0" style={{
-            backgroundImage: `
-              linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)
-            `,
-            backgroundSize: "30px 30px",
-          }} />
-          {/* Simulated heatmap blobs */}
-          {[
-            { x: 30, y: 40, r: 80, color: "rgba(231,76,60,0.3)" },
-            { x: 60, y: 50, r: 60, color: "rgba(245,166,35,0.3)" },
-            { x: 45, y: 65, r: 90, color: "rgba(39,174,96,0.25)" },
-            { x: 70, y: 30, r: 50, color: "rgba(245,166,35,0.2)" },
-            { x: 25, y: 70, r: 40, color: "rgba(231,76,60,0.2)" },
-          ].map((blob, i) => (
-            <div
-              key={i}
-              className="absolute rounded-full"
-              style={{
-                left: `${blob.x}%`,
-                top: `${blob.y}%`,
-                width: blob.r,
-                height: blob.r,
-                background: `radial-gradient(circle, ${blob.color}, transparent)`,
-                transform: "translate(-50%, -50%)",
-              }}
-            />
-          ))}
-          {/* Pulsing active event dots */}
-          {ACTIVE_EVENTS.slice(0, 3).map((evt, i) => (
-            <div
-              key={i}
-              className="absolute"
-              style={{ left: `${25 + i * 20}%`, top: `${35 + i * 12}%` }}
-            >
-              <span className="absolute -inset-1 rounded-full bg-amber/40 animate-ping" />
-              <span className="relative block w-3 h-3 rounded-full bg-amber" />
-            </div>
-          ))}
-          <div className="absolute top-4 right-4">
-            <select className="bg-white/10 backdrop-blur text-white text-xs rounded-lg px-3 py-1.5 border-0 outline-none">
-              <option>Bengaluru</option>
-              <option>Mumbai</option>
-              <option>Chennai</option>
-              <option>Delhi</option>
-            </select>
-          </div>
-          <div className="absolute bottom-4 left-4 text-white/60 text-xs">
-            Real-time claims density heatmap
-          </div>
-        </motion.div>
-
         {/* Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Loss Ratio */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
             className="bg-white rounded-2xl shadow-card p-6"
           >
-            <h3 className="text-sm font-semibold text-ink-primary mb-4">Loss Ratio (30 Days)</h3>
+            <h3 className="text-sm font-semibold text-ink-primary mb-4">Loss Ratio Trend (30 Days)</h3>
             <ResponsiveContainer width="100%" height={220}>
               <AreaChart data={lossRatioData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
-                <YAxis tick={{ fontSize: 10 }} domain={[40, 70]} unit="%" />
-                <Tooltip
-                  contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="ratio"
-                  stroke="#1A3C5E"
-                  strokeWidth={2}
-                  fill="url(#navyGradient)"
-                />
                 <defs>
-                  <linearGradient id="navyGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#F5A623" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#F5A623" stopOpacity={0} />
+                  <linearGradient id="colorRatio" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1A3C5E" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#1A3C5E" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="date" hide />
+                <YAxis tick={{ fontSize: 10 }} domain={[40, 70]} unit="%" />
+                <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} />
+                <Area type="monotone" dataKey="ratio" stroke="#1A3C5E" fillOpacity={1} fill="url(#colorRatio)" />
               </AreaChart>
             </ResponsiveContainer>
           </motion.div>
 
-          {/* Premium vs Payouts */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -189,7 +119,8 @@ export default function OverviewPage() {
                 <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${(v/1000).toFixed(0)}K`} />
                 <Tooltip
                   contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}
-                  formatter={(value: number) => formatINR(value)}
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  formatter={(value: any) => formatINR(value as number)}
                 />
                 <Legend />
                 <Bar dataKey="premium" fill="#1A3C5E" radius={[4, 4, 0, 0]} name="Premium" />
@@ -198,48 +129,81 @@ export default function OverviewPage() {
             </ResponsiveContainer>
           </motion.div>
         </div>
-      </div>
 
-      {/* Right Panel — hidden on mobile */}
-      <div className="hidden xl:block w-80 space-y-6 flex-shrink-0">
-        {/* Active Events */}
-        <div className="bg-white rounded-2xl shadow-card p-5">
-          <h3 className="text-sm font-semibold text-ink-primary mb-3">Active Events</h3>
-          <div className="space-y-3">
-            {ACTIVE_EVENTS.map((evt, i) => (
-              <div key={i} className="flex items-center gap-3 text-sm">
-                <span>{evt.color}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <ZoneHexBadge zone={evt.zone} className="text-[10px]" />
-                    <span className="text-ink-primary font-medium truncate">{evt.event}</span>
-                  </div>
-                  <p className="text-xs text-ink-muted">{evt.partners} partners · {evt.time}</p>
-                </div>
-              </div>
-            ))}
+        {/* Recent Payouts Table */}
+        <div className="bg-white rounded-2xl shadow-card overflow-hidden">
+          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+            <h3 className="font-semibold text-ink-primary">Recent Automated Payouts</h3>
+            <button className="text-sm text-navy font-semibold">View All</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="bg-slate-50 text-xs font-bold text-ink-secondary uppercase tracking-wider">
+                  <th className="px-6 py-3">Partner</th>
+                  <th className="px-6 py-3">Amount</th>
+                  <th className="px-6 py-3">Zone</th>
+                  <th className="px-6 py-3">Time</th>
+                  <th className="px-6 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {RECENT_PAYOUTS.map((payout, i) => (
+                  <tr key={i} className="text-sm">
+                    <td className="px-6 py-4 font-medium text-ink-primary">{payout.name}</td>
+                    <td className="px-6 py-4 font-bold text-green-600">{payout.amount}</td>
+                    <td className="px-6 py-4">
+                      <ZoneHexBadge zone={payout.zone} />
+                    </td>
+                    <td className="px-6 py-4 text-ink-secondary">{payout.time}</td>
+                    <td className="px-6 py-4">
+                      <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold">Success</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
+      </div>
 
-        {/* Recent Payouts */}
-        <div className="bg-white rounded-2xl shadow-card p-5">
-          <h3 className="text-sm font-semibold text-ink-primary mb-3">Recent Payouts</h3>
-          <div className="space-y-3">
-            {RECENT_PAYOUTS.map((p, i) => (
-              <div key={i} className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-navy/10 flex items-center justify-center text-[10px] font-bold text-navy">
-                    {p.name.split(" ").map(n => n[0]).join("")}
-                  </div>
-                  <div>
-                    <p className="font-medium text-ink-primary">{p.name}</p>
-                    <p className="text-xs text-ink-muted">{p.zone} · {p.time}</p>
-                  </div>
+      {/* Sidebar - Active Events */}
+      <div className="hidden lg:block w-80 space-y-6">
+        <div className="bg-white rounded-2xl shadow-card p-6">
+          <h3 className="font-semibold text-ink-primary mb-4 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            Active Climate Events
+          </h3>
+          <div className="space-y-4">
+            {ACTIVE_EVENTS.map((event, i) => (
+              <div key={i} className="flex flex-col gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-navy bg-white px-2 py-1 rounded-lg border border-slate-200">
+                    Zone {event.zone}
+                  </span>
+                  <span className="text-[10px] text-ink-secondary">{event.time}</span>
                 </div>
-                <span className="font-bold text-navy">{p.amount}</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium flex items-center gap-1">
+                    {event.color} {event.event}
+                  </span>
+                  <span className="text-xs font-bold text-navy">{event.partners} partners</span>
+                </div>
               </div>
             ))}
           </div>
+          <button className="w-full mt-4 py-3 text-sm font-bold text-navy border border-navy/10 rounded-xl hover:bg-slate-50 transition-colors">
+            Open Event Map
+          </button>
+        </div>
+
+        <div className="bg-navy rounded-2xl p-6 text-white relative overflow-hidden">
+          <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-xl" />
+          <h3 className="font-bold relative z-10">Smart Audits</h3>
+          <p className="text-xs opacity-70 mt-1 mb-4 relative z-10">We&apos;ve flagged 12 anomalies requiring manual review today.</p>
+          <button className="px-4 py-2 bg-white text-navy text-xs font-bold rounded-lg relative z-10">
+            Start Review
+          </button>
         </div>
       </div>
     </div>

@@ -9,9 +9,6 @@ interface WorkabilityGaugeProps {
 
 export default function WorkabilityGauge({ score, size = 200 }: WorkabilityGaugeProps) {
   const radius = (size - 20) / 2;
-  const circumference = Math.PI * radius; // half circle
-  const fillLength = circumference * score;
-  const cx = size / 2;
   const cy = size / 2 + 10;
 
   const color =

@@ -1,167 +1,191 @@
 "use client";
 
-import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
-import FraudAlertRow from "@/components/gridguard/FraudAlertRow";
-import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
-import { mockFraudAlerts, mockAccelerometerData, type FraudAlert } from "@/lib/mock-data";
-
-const STATS = [
-  { label: "Total", value: 12, color: "bg-gray-100 text-gray-700" },
-  { label: "Auto-Dismissed", value: 5, color: "bg-green-100 text-green-700" },
-  { label: "Pending", value: 4, color: "bg-amber-100 text-amber-700" },
-  { label: "Confirmed", value: 3, color: "bg-red-100 text-red-700" },
-];
-
-const ACTIVITY_LOG = [
-  { time: "3:15 PM", event: "Claim submitted", status: "info" },
-  { time: "3:14 PM", event: "GPS check: FAILED — 2.3km from zone", status: "error" },
-  { time: "3:10 PM", event: "Device stationary for 42 min", status: "warning" },
-  { time: "2:30 PM", event: "Last delivery completed", status: "success" },
-  { time: "1:00 PM", event: "Logged into partner app", status: "info" },
-];
+import { ShieldCheck, AlertCircle, TrendingUp, Search, Info } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Legend } from "recharts";
+import { mockFraudData } from "@/lib/mock-data";
 
 export default function FraudPage() {
-  const [selectedAlert, setSelectedAlert] = useState<FraudAlert | null>(null);
-  const [reviewNote, setReviewNote] = useState("");
-
   return (
-    <div>
-      <h1 className="text-xl font-bold text-ink-primary mb-4">Fraud Detection</h1>
-
-      {/* Stats bar */}
-      <div className="flex gap-3 mb-6 flex-wrap">
-        {STATS.map((s) => (
-          <div key={s.label} className={`px-4 py-2 rounded-xl text-sm font-semibold ${s.color}`}>
-            {s.label}: {s.value}
-          </div>
-        ))}
-      </div>
-
-      {/* Split layout */}
-      <div className="flex gap-6">
-        {/* Left — Alert list (60%) */}
-        <div className="flex-[3] min-w-0 space-y-3">
-          {mockFraudAlerts.map((alert) => (
-            <motion.div
-              key={alert.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-            >
-              <FraudAlertRow
-                alert={alert}
-                isSelected={selectedAlert?.id === alert.id}
-                onClick={() => setSelectedAlert(alert)}
-              />
-            </motion.div>
-          ))}
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-navy flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-green-600" />
+            Fraud Detection Center
+          </h1>
+          <p className="text-sm text-ink-secondary">Real-time analysis of claim patterns and anomaly detection</p>
         </div>
-
-        {/* Right — Detail panel (40%) */}
-        <AnimatePresence mode="wait">
-          {selectedAlert && (
-            <motion.div
-              key={selectedAlert.id}
-              initial={{ opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 40 }}
-              className="flex-[2] bg-white rounded-2xl shadow-card p-6 sticky top-20 h-fit"
-            >
-              {/* Partner mini card */}
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-navy/10 flex items-center justify-center text-sm font-bold text-navy">
-                  {selectedAlert.partnerName.split(" ").map(n => n[0]).join("")}
-                </div>
-                <div>
-                  <p className="font-semibold text-ink-primary">{selectedAlert.partnerName}</p>
-                  <p className="text-xs text-ink-muted">{selectedAlert.partnerId}</p>
-                </div>
-                <ZoneHexBadge zone="B4F2" className="ml-auto" />
-              </div>
-
-              {/* GPS Map */}
-              <div className="bg-gray-900 rounded-xl overflow-hidden mb-4 relative" style={{ height: 160 }}>
-                <div className="absolute inset-0" style={{
-                  backgroundImage: `
-                    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)
-                  `,
-                  backgroundSize: "20px 20px",
-                }} />
-                {/* GPS marker */}
-                <div className="absolute" style={{ left: "50%", top: "45%", transform: "translate(-50%, -50%)" }}>
-                  <div className="relative">
-                    <span className="absolute -inset-3 rounded-full bg-red-500/20 animate-ping" />
-                    <span className="absolute -inset-2 rounded-full bg-red-500/10" />
-                    <span className="relative block w-4 h-4 rounded-full bg-red-500 border-2 border-white" />
-                  </div>
-                </div>
-                <div className="absolute bottom-2 left-2 text-white/40 text-[10px] font-mono">
-                  {selectedAlert.lat.toFixed(4)}, {selectedAlert.lng.toFixed(4)}
-                </div>
-              </div>
-
-              {/* Accelerometer chart */}
-              <div className="mb-4">
-                <h4 className="text-xs font-semibold text-ink-muted mb-2 uppercase">Accelerometer Data</h4>
-                <ResponsiveContainer width="100%" height={120}>
-                  <LineChart data={mockAccelerometerData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis dataKey="time" tick={{ fontSize: 9 }} interval={4} />
-                    <YAxis tick={{ fontSize: 9 }} domain={[0, 0.8]} />
-                    <ReferenceLine y={0.15} stroke="#E74C3C" strokeDasharray="5 5" label={{ value: "Threshold", fontSize: 9, fill: "#E74C3C" }} />
-                    <Line type="monotone" dataKey="value" stroke="#1A3C5E" strokeWidth={1.5} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-
-              {/* Activity timeline */}
-              <div className="mb-4">
-                <h4 className="text-xs font-semibold text-ink-muted mb-2 uppercase">Activity Log</h4>
-                <div className="space-y-2">
-                  {ACTIVITY_LOG.map((log, i) => (
-                    <div key={i} className="flex items-start gap-3 text-xs">
-                      <span className="text-ink-muted w-14 flex-shrink-0">{log.time}</span>
-                      <span className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${
-                        log.status === "error" ? "bg-red-500" :
-                        log.status === "warning" ? "bg-amber-500" :
-                        log.status === "success" ? "bg-green-500" : "bg-gray-400"
-                      }`} />
-                      <span className="text-ink-primary">{log.event}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Review note */}
-              <textarea
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-                placeholder="Add reviewer note..."
-                className="w-full h-20 px-3 py-2 rounded-xl border border-gray-200 text-sm resize-none focus:ring-2 focus:ring-navy/20 focus:border-navy outline-none mb-4"
-              />
-
-              {/* Actions */}
-              <div className="flex gap-3">
-                <button className="flex-1 h-10 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition">
-                  Confirm Fraud
-                </button>
-                <button className="flex-1 h-10 rounded-xl border-2 border-gray-200 text-ink-muted text-sm font-semibold hover:border-gray-300 transition">
-                  Dismiss
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Empty state */}
-        {!selectedAlert && (
-          <div className="flex-[2] flex items-center justify-center text-ink-muted text-sm">
-            Select an alert to view details
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-secondary" />
+            <input
+              type="text"
+              placeholder="Search Partner ID..."
+              className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy/10"
+            />
           </div>
-        )}
+          <button className="px-4 py-2 bg-navy text-white rounded-lg text-sm font-medium hover:bg-navy/90 transition-colors">
+            Run Manual Audit
+          </button>
+        </div>
       </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Risk Distribution Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="lg:col-span-2 bg-white rounded-2xl shadow-card p-6 border border-slate-100"
+        >
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="font-semibold text-navy">Loss Ratio Anomaly Detection</h2>
+            <div className="flex items-center gap-2 text-xs font-medium text-ink-secondary bg-slate-100 px-2 py-1 rounded">
+              <TrendingUp className="w-3 h-3" />
+              +4% vs Last Month
+            </div>
+          </div>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={mockFraudData.riskScores}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="range" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                <YAxis hide />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]} barSize={40}>
+                  {mockFraudData.riskScores.map((entry, index) => (
+                    <Cell 
+                      key={`cell-${index}`} 
+                      fill={index > 3 ? "#ef4444" : index > 2 ? "#f59e0b" : "#1A3C5E"}
+                      fillOpacity={0.8 + (index * 0.05)}
+                    />
+                  ))}
+                </Bar>
+                <Legend />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.div>
+
+        {/* Flagged Claims Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="space-y-6"
+        >
+          <div className="bg-white rounded-2xl shadow-card p-6 border border-slate-100 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center">
+              <AlertCircle className="w-6 h-6 text-red-600" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">High Risk Claims</p>
+              <p className="text-2xl font-bold text-navy">124</p>
+              <p className="text-xs text-red-600 font-medium mt-1">+12% from average</p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-card p-6 border border-slate-100 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center">
+              <Info className="w-6 h-6 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-secondary uppercase tracking-wider">Pending Review</p>
+              <p className="text-2xl font-bold text-navy">42</p>
+              <p className="text-xs text-ink-secondary mt-1">SLA: 4.2 hours remaining</p>
+            </div>
+          </div>
+
+          <div className="bg-navy rounded-2xl p-6 text-white overflow-hidden relative">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
+            <p className="text-sm font-medium opacity-80 mb-1">Fraud Savings (MTD)</p>
+            <p className="text-3xl font-bold">₹12.45L</p>
+            <div className="mt-4 flex items-center gap-2">
+              <div className="flex-1 h-1 bg-white/20 rounded-full overflow-hidden">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: "75%" }}
+                  className="h-full bg-green-400" 
+                />
+              </div>
+              <span className="text-xs font-bold">75% of Target</span>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Flagged Partners Table */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden"
+      >
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h2 className="font-semibold text-navy">Claims Under Investigation</h2>
+          <button className="text-sm text-navy font-semibold hover:underline">View All</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50">
+                <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Partner</th>
+                <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Zone</th>
+                <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Claim Frequency</th>
+                <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Risk Score</th>
+                <th className="px-6 py-3 text-xs font-bold text-ink-secondary uppercase tracking-wider">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <AnimatePresence>
+                {mockFraudData.flaggedPartners.map((partner, idx) => (
+                  <motion.tr 
+                    key={partner.id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.1 * idx }}
+                    className="hover:bg-slate-50 transition-colors"
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-navy">
+                          {partner.name.split(" ").map(n => n[0]).join("")}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-navy">{partner.name}</p>
+                          <p className="text-xs text-ink-secondary">ID: {partner.id}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="px-2 py-1 bg-slate-100 rounded text-xs font-mono font-medium">{partner.zone}</span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <p className="text-sm font-medium text-navy">{partner.frequency}</p>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full rounded-full ${partner.score >= 80 ? "bg-red-500" : "bg-amber-500"}`}
+                            style={{ width: `${partner.score}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-bold text-navy">{partner.score}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <button className="text-xs font-bold text-navy px-3 py-1.5 border border-navy/20 rounded-lg hover:bg-navy hover:text-white transition-all">
+                        Audit
+                      </button>
+                    </td>
+                  </motion.tr>
+                ))}
+              </AnimatePresence>
+            </tbody>
+          </table>
+        </div>
+      </motion.div>
     </div>
   );
 }

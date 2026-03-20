@@ -47,7 +47,8 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
               <YAxis tick={{ fontSize: 10 }} domain={[40, 70]} unit="%" />
-              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: number) => `${v}%`} />
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: any) => `${v}%`} />
               <Area type="monotone" dataKey="ratio" stroke="#F5A623" strokeWidth={2} fill="url(#amberFill)" />
               <defs>
                 <linearGradient id="amberFill" x1="0" y1="0" x2="0" y2="1">
@@ -67,7 +68,8 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="week" tick={{ fontSize: 10 }} />
               <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${(v/1000).toFixed(0)}K`} />
-              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: number) => formatINR(v)} />
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: any) => formatINR(v as number)} />
               <Legend />
               <Bar dataKey="premium" fill="#1A3C5E" radius={[4, 4, 0, 0]} name="Premium" />
               <Bar dataKey="payouts" fill="#F5A623" radius={[4, 4, 0, 0]} name="Payouts" />
@@ -83,7 +85,8 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
               <YAxis tick={{ fontSize: 10 }} domain={[37000, 44000]} tickFormatter={(v) => `${(v/1000).toFixed(0)}K`} />
-              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: number) => v.toLocaleString("en-IN")} />
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: any) => (v as number).toLocaleString("en-IN")} />
               <Line type="monotone" dataKey="partners" stroke="#1A3C5E" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -97,7 +100,8 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${(v/1000).toFixed(0)}K`} />
               <YAxis type="category" dataKey="zone" tick={{ fontSize: 10 }} width={50} />
-              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: number) => formatINR(v)} />
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} formatter={(v: any) => formatINR(v as number)} />
               <Bar dataKey="payouts" fill="#F5A623" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>

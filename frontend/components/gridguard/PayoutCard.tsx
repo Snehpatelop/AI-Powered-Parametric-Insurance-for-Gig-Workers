@@ -1,6 +1,6 @@
 "use client";
 
-import { EVENT_ICONS, EVENT_COLORS, type Payout } from "@/lib/mock-data";
+import { EVENT_ICONS, type Payout } from "@/lib/mock-data";
 import ZoneHexBadge from "./ZoneHexBadge";
 
 interface PayoutCardProps {
