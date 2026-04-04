@@ -19,10 +19,11 @@ class GridEvent(Document):
     raw_value: float
     workability_score: float
     event_time: datetime = Indexed()
-    resolved_at: Optional[datetime] = Indexed()
+    resolved_at: Optional[datetime] = None
     source_api: str
     consecutive_low_count: int = 0
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Settings:
         name = "grid_events"
+        indexes = ["resolved_at"]

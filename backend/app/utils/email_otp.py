@@ -3,14 +3,15 @@ GridGuard AI — Email OTP Utility
 Async SMTP email sender using aiosmtplib with branded HTML template
 """
 
+import hashlib
+import hmac
 import random
+import secrets
 import string
 
 import aiosmtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-
-from passlib.hash import bcrypt
 
 from app.config import settings
 
@@ -20,14 +21,31 @@ def generate_otp(length: int = 6) -> str:
     return "".join(random.choices(string.digits, k=length))
 
 
+def _otp_digest(otp: str, salt: str) -> str:
+    payload = f"{salt}:{otp}:{settings.SECRET_KEY}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def hash_otp(otp: str) -> str:
-    """Hash OTP with bcrypt (12 rounds)."""
-    return bcrypt.using(rounds=12).hash(otp)
+    """Hash OTP with salted SHA-256.
+
+    OTPs are short-lived and verified server-side, so a fast hash with
+    per-token salt + secret pepper keeps verification reliable in Docker
+    builds where passlib/bcrypt backends can fail at runtime.
+    """
+    salt = secrets.token_hex(16)
+    digest = _otp_digest(otp, salt)
+    return f"{salt}${digest}"
 
 
 def verify_otp(otp: str, otp_hash: str) -> bool:
-    """Verify OTP against bcrypt hash."""
-    return bcrypt.verify(otp, otp_hash)
+    """Verify OTP against salted SHA-256 hash using constant-time compare."""
+    if not otp_hash or "$" not in otp_hash:
+        return False
+
+    salt, expected_digest = otp_hash.split("$", 1)
+    actual_digest = _otp_digest(otp, salt)
+    return hmac.compare_digest(actual_digest, expected_digest)
 
 
 def _build_otp_html(otp: str, partner_name: str = "Partner") -> str:
@@ -93,6 +111,36 @@ def _build_otp_html(otp: str, partner_name: str = "Partner") -> str:
     """
 
 
+async def _send_email_with_fallback(msg: MIMEMultipart):
+    """Send email with STARTTLS, then fall back to plain SMTP if unsupported."""
+    username = settings.SMTP_USER or None
+    password = settings.SMTP_PASSWORD or None
+
+    try:
+        await aiosmtplib.send(
+            msg,
+            hostname=settings.SMTP_HOST,
+            port=settings.SMTP_PORT,
+            username=username,
+            password=password,
+            start_tls=True,
+        )
+        return True
+    except Exception as first_error:
+        if "STARTTLS extension not supported" not in str(first_error):
+            raise
+
+        await aiosmtplib.send(
+            msg,
+            hostname=settings.SMTP_HOST,
+            port=settings.SMTP_PORT,
+            username=username,
+            password=password,
+            start_tls=False,
+        )
+        return True
+
+
 async def send_otp_email(email: str, otp: str, partner_name: str = "Partner"):
     """Send OTP email via async SMTP (Gmail)."""
     msg = MIMEMultipart("alternative")
@@ -104,14 +152,7 @@ async def send_otp_email(email: str, otp: str, partner_name: str = "Partner"):
     msg.attach(MIMEText(html_body, "html"))
 
     try:
-        await aiosmtplib.send(
-            msg,
-            hostname=settings.SMTP_HOST,
-            port=settings.SMTP_PORT,
-            username=settings.SMTP_USER,
-            password=settings.SMTP_PASSWORD,
-            start_tls=True,
-        )
+        await _send_email_with_fallback(msg)
         return True
     except Exception as e:
         print(f"⚠️  Email send failed: {e}")
@@ -131,14 +172,7 @@ async def send_notification_email(
     msg.attach(MIMEText(body_html, "html"))
 
     try:
-        await aiosmtplib.send(
-            msg,
-            hostname=settings.SMTP_HOST,
-            port=settings.SMTP_PORT,
-            username=settings.SMTP_USER,
-            password=settings.SMTP_PASSWORD,
-            start_tls=True,
-        )
+        await _send_email_with_fallback(msg)
         return True
     except Exception as e:
         print(f"⚠️  Email send failed: {e}")

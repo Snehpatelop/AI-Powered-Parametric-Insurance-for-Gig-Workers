@@ -16,11 +16,16 @@ class Partner(Document):
     full_name: str
     email: str = Indexed(unique=True)
     upi_handle: Optional[str] = None
-    primary_zone_h3: Optional[str] = Indexed()
+    razorpay_contact_id: Optional[str] = None
+    razorpay_fund_account_id: Optional[str] = None
+    primary_zone_h3: Optional[str] = None
     city: str = Indexed()
     platform: Literal["zomato", "swiggy", "zepto", "blinkit", "other"]
     risk_tier: Literal["low", "medium", "high", "critical"] = "low"
-    is_active: bool = Indexed(default=True)
+    preferred_language: Literal["en", "hi", "ta", "te"] = "en"
+    auto_premium_deduction: bool = True
+    is_admin: bool = False
+    is_active: bool = True
     mock_wallet_balance: float = 100.0
     onboarded_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -28,3 +33,4 @@ class Partner(Document):
 
     class Settings:
         name = "partners"
+        indexes = ["primary_zone_h3", "is_admin", "is_active"]

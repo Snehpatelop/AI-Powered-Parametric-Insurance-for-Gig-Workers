@@ -18,12 +18,17 @@ class Payout(Document):
     amount: float
     duration_hours: float
     rate_per_hour: float
+    provider: Literal["mock", "razorpay"] = "mock"
+    provider_payout_id: Optional[str] = None
+    provider_status: Optional[str] = None
+    provider_reference: Optional[str] = None
     mock_reference: str = ""
     status: Literal["pending", "processing", "paid", "failed", "reversed"] = Indexed()
-    paid_at: Optional[datetime] = Indexed()
+    paid_at: Optional[datetime] = None
     failure_reason: Optional[str] = None
     ws_notified: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Settings:
         name = "payouts"
+        indexes = ["paid_at"]

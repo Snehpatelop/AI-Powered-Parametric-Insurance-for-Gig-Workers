@@ -69,7 +69,7 @@ class RiskEngine:
                 }
             },
         ]
-        cursor = db["grid_events"].aggregate(pipeline_workability)
+        cursor = await db["grid_events"].aggregate(pipeline_workability)
         result = await cursor.to_list(length=1)
         avg_workability_7d = result[0]["avg_score"] if result else 1.0
 
@@ -84,7 +84,7 @@ class RiskEngine:
             },
             {"$count": "total_logs"},
         ]
-        cursor = db["partner_activity_logs"].aggregate(pipeline_online)
+        cursor = await db["partner_activity_logs"].aggregate(pipeline_online)
         result = await cursor.to_list(length=1)
         total_logs = result[0]["total_logs"] if result else 0
         online_hours_7d = total_logs * 5 / 60  # 5-min intervals
@@ -110,7 +110,7 @@ class RiskEngine:
                 "$group": {"_id": None, "avg_severity": {"$avg": "$severity"}}
             },
         ]
-        cursor = db["grid_events"].aggregate(pipeline_city_risk)
+        cursor = await db["grid_events"].aggregate(pipeline_city_risk)
         result = await cursor.to_list(length=1)
         city_risk_index = result[0]["avg_severity"] if result else 0.0
 

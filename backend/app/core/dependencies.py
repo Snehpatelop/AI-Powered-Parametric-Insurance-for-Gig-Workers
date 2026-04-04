@@ -59,10 +59,13 @@ async def get_current_partner(
 async def admin_only(
     partner: Partner = Depends(get_current_partner),
 ) -> Partner:
-    """Require admin role. For now, check email domain or specific emails."""
-    # Simple admin check — in production, add an 'is_admin' field
-    admin_emails = {"vedaantsinngh@gmail.com"}
-    if partner.email not in admin_emails:
+    """Require admin role or configured admin allowlist email."""
+    admin_emails = {
+        email.strip().lower()
+        for email in settings.ADMIN_EMAILS.split(",")
+        if email.strip()
+    }
+    if not partner.is_admin and partner.email.lower() not in admin_emails:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",

@@ -34,9 +34,27 @@ class Settings(BaseSettings):
     # Free External APIs
     WAQI_API_TOKEN: str = ""
     ORS_API_KEY: str = ""
+    OPENWEATHER_API_KEY: str = ""
+    TOMTOM_API_KEY: str = ""
+
+    # Runtime data source mode (real | demo)
+    GRID_DATA_MODE: str = "real"
 
     # Internal security
     INTERNAL_API_KEY: str = ""
+    INTERNAL_API_BASE_URL: str = "http://localhost:8000"
+    ADMIN_EMAILS: str = "vedaantsinngh@gmail.com"
+
+    # API access
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    # Payout provider
+    PAYOUT_PROVIDER: str = "mock"  # mock | razorpay
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAYX_ACCOUNT_NUMBER: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    RAZORPAY_FALLBACK_TO_MOCK: bool = True
 
     # ML Model
     MODEL_PATH: str = "models/risk_model.pkl"
@@ -45,6 +63,7 @@ class Settings(BaseSettings):
     # Monitoring
     SENTRY_DSN: Optional[str] = None
     ENVIRONMENT: str = "development"
+    STALE_EVENT_MINUTES: int = 90
 
     # Deploy
     RAILWAY_URL: str = ""

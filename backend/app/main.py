@@ -70,11 +70,19 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# CORS — allow all origins in dev
+# CORS
+cors_origins = [
+    origin.strip()
+    for origin in settings.CORS_ORIGINS.split(",")
+    if origin.strip()
+]
+if not cors_origins:
+    cors_origins = ["http://localhost:3000"]
+allow_all_origins = "*" in cors_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=not allow_all_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -85,6 +93,7 @@ from app.routers.auth import router as auth_router
 from app.routers.grid import router as grid_router
 from app.routers.policies import router as policies_router
 from app.routers.payouts import router as payouts_router
+from app.routers.wallet import router as wallet_router
 from app.routers.fraud import router as fraud_router
 from app.routers.admin import router as admin_router
 from app.routers.activity import router as activity_router
@@ -93,6 +102,7 @@ app.include_router(auth_router)
 app.include_router(grid_router)
 app.include_router(policies_router)
 app.include_router(payouts_router)
+app.include_router(wallet_router)
 app.include_router(fraud_router)
 app.include_router(admin_router)
 app.include_router(activity_router)
@@ -106,6 +116,8 @@ async def health_check():
         "service": "GridGuard AI",
         "version": "1.0.0",
         "environment": settings.ENVIRONMENT,
+        "payout_provider": settings.PAYOUT_PROVIDER,
+        "payout_fallback_to_mock": settings.RAZORPAY_FALLBACK_TO_MOCK,
         "ws_connections": manager.get_connection_count(),
     }
 

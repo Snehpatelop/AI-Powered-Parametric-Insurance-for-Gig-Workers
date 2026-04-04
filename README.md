@@ -496,10 +496,25 @@ celery -A app.tasks.celery_app worker --beat --loglevel=info
 # Required for polling + payout eligibility checks
 ```
 
+### Step 5 — Full Docker Stack (portable, recommended)
+
+```bash
+# From /backend
+cp .env.example .env
+docker compose up --build
+```
+
+This single command starts:
+- FastAPI backend on `http://localhost:8000`
+- Rider/Admin frontend on `http://localhost:3000`
+- Redis cache/broker
+- MongoDB
+- Celery worker + beat scheduler
+
 | Service | URL |
 |---|---|
 | Rider App | `http://localhost:3000` |
-| Admin Dashboard | `http://localhost:3000/admin/overview` |
+| Admin Dashboard | `http://localhost:3000/overview` |
 | API Docs (Swagger) | `http://localhost:8000/docs` |
 
 ---
@@ -546,6 +561,14 @@ INTERNAL_API_KEY=your-internal-key
 MODEL_PATH=models/risk_model.pkl
 SENTRY_DSN=your-sentry-dsn
 ENVIRONMENT=development
+
+# Payout provider (optional)
+PAYOUT_PROVIDER=mock           # set razorpay to enable RazorpayX payouts
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAYX_ACCOUNT_NUMBER=
+RAZORPAY_WEBHOOK_SECRET=
+RAZORPAY_FALLBACK_TO_MOCK=true
 ```
 
 </details>
@@ -688,11 +711,10 @@ v1/
 
 ```bash
 # 1. Connect repo at railway.app
-# 2. Add Redis plugin from Railway marketplace
-# 3. Set all env vars from backend/.env in Railway dashboard
-# 4. Deploy FastAPI as main service
-# 5. Add a second Railway service for the Celery worker:
-#    Command: celery -A app.tasks.celery_app worker --beat --loglevel=info
+# 2. Create 3 services from backend/: gridguard-api, gridguard-worker, gridguard-beat
+# 3. Keep railway.json start command (bash ./scripts/railway_start.sh)
+# 4. Set SERVICE_ROLE per service: api | worker | beat
+# 5. Set core env vars (Mongo, Redis, JWT, internal API key/base URL)
 ```
 
 ---

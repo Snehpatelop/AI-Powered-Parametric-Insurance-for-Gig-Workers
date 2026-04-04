@@ -65,7 +65,7 @@ class FraudEye:
                 },
                 {"$count": "online_logs"},
             ]
-            cursor = db["partner_activity_logs"].aggregate(pipeline)
+            cursor = await db["partner_activity_logs"].aggregate(pipeline)
             result = await cursor.to_list(length=1)
 
             online_logs = result[0]["online_logs"] if result else 0

@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { LucideIcon } from "lucide-react";
 
 interface KPICardProps {
@@ -14,10 +13,34 @@ interface KPICardProps {
   sparklineData?: number[];
 }
 
+function sparklinePath(values: number[]): string {
+  if (values.length === 0) {
+    return "";
+  }
+  if (values.length === 1) {
+    return "M 0 16 L 120 16";
+  }
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = Math.max(max - min, 1);
+  const width = 120;
+  const height = 32;
+
+  return values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * width;
+      const y = height - ((value - min) / range) * height;
+      return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
+    })
+    .join(" ");
+}
+
 export default function KPICard({
   title, value, change, changeType, icon: Icon, iconColor, sparklineData,
 }: KPICardProps) {
   const sparkData = sparklineData?.map((v, i) => ({ v, i })) || [];
+  const trendPath = sparklinePath(sparkData.map((point) => point.v));
 
   return (
     <motion.div
@@ -43,11 +66,16 @@ export default function KPICard({
       </div>
       {sparkData.length > 0 && (
         <div className="mt-3 h-10">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={sparkData}>
-              <Line type="monotone" dataKey="v" stroke="#1A3C5E" strokeWidth={1.5} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
+          <svg viewBox="0 0 120 32" className="h-full w-full" aria-hidden="true">
+            <path
+              d={trendPath}
+              fill="none"
+              stroke="#1A3C5E"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
       )}
     </motion.div>

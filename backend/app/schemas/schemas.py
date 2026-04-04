@@ -36,8 +36,31 @@ class VerifyOTPResponse(BaseModel):
     wallet_balance: float
 
 
+class AdminRequestOTPRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+
+class AdminRequestOTPResponse(BaseModel):
+    otp_session_id: str
+    message: str = "OTP sent to admin email"
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
+
+
+class UpdateUpiRequest(BaseModel):
+    upi_handle: str = Field(min_length=3, max_length=100)
+
+
+class UpdatePreferencesRequest(BaseModel):
+    preferred_language: Optional[Literal["en", "hi", "ta", "te"]] = None
+    auto_premium_deduction: Optional[bool] = None
+
+
+class WalletAdjustRequest(BaseModel):
+    amount: float = Field(gt=0)
+    note: Optional[str] = None
 
 
 class TokenResponse(BaseModel):
@@ -57,6 +80,9 @@ class PartnerProfile(BaseModel):
     city: str
     platform: str
     risk_tier: str
+    preferred_language: str = "en"
+    auto_premium_deduction: bool = True
+    is_admin: bool = False
     is_active: bool
     mock_wallet_balance: float
     onboarded_at: Optional[datetime] = None
@@ -92,6 +118,8 @@ class WorkabilityResponse(BaseModel):
     status: str
     active_events: List[dict] = []
     payout_rate_hr: float = 0.0
+    area_name: Optional[str] = None
+    risk_code: Optional[str] = None
     coverage_active: bool = False
     timestamp: datetime
 
@@ -168,6 +196,8 @@ class AnalyticsSummary(BaseModel):
     payouts_today_amount: float
     payouts_today_count: int
     loss_ratio_30d: float
+    net_profit_30d: float
+    profit_margin_30d: float
     fraud_flags_pending: int
     premium_collected_this_week: float
     top_disrupted_zones: List[dict]

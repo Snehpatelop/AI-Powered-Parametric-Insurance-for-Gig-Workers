@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { ApiError, apiPost } from "@/lib/api";
 
 const loginSchema = z.object({
   deviceId: z.string().min(6, "Device ID must be at least 6 characters"),
@@ -20,11 +21,17 @@ type LoginFormData = z.infer<typeof loginSchema>;
 
 const CITIES = ["Bengaluru", "Mumbai", "Chennai", "Delhi", "Hyderabad", "Pune", "Kolkata"];
 const PLATFORMS = [
-  { value: "Zomato", label: "🔴 Zomato" },
-  { value: "Swiggy", label: "🟠 Swiggy" },
-  { value: "Zepto", label: "🟣 Zepto" },
-  { value: "Blinkit", label: "🟡 Blinkit" },
+  { value: "zomato", label: "🔴 Zomato" },
+  { value: "swiggy", label: "🟠 Swiggy" },
+  { value: "zepto", label: "🟣 Zepto" },
+  { value: "blinkit", label: "🟡 Blinkit" },
 ];
+
+type RegisterResponse = {
+  partner_id: string;
+  otp_session_id: string;
+  message: string;
+};
 
 // Particle component
 function FloatingParticles() {
@@ -63,6 +70,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [lang, setLang] = useState<"en" | "hi">("en");
+  const [submitError, setSubmitError] = useState("");
 
   const {
     register,
@@ -79,11 +87,32 @@ export default function LoginPage() {
   const emailInvalid = errors.email && dirtyFields.email;
 
   const onSubmit = async (data: LoginFormData) => {
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 1500));
-    sessionStorage.setItem("gridguard_email", data.email);
-    sessionStorage.setItem("gridguard_name", data.fullName);
-    router.push("/verify");
+    try {
+      setLoading(true);
+      setSubmitError("");
+
+      const response = await apiPost<RegisterResponse>("/auth/register", {
+        device_id: data.deviceId,
+        email: data.email.trim().toLowerCase(),
+        full_name: data.fullName.trim(),
+        city: data.city.trim().toLowerCase(),
+        platform: data.platform,
+      });
+
+      sessionStorage.setItem("gridguard_email", data.email.trim().toLowerCase());
+      sessionStorage.setItem("gridguard_name", data.fullName.trim());
+      sessionStorage.setItem("gridguard_otp_session_id", response.otp_session_id);
+      sessionStorage.setItem("gridguard_partner_id", response.partner_id);
+      router.push("/verify");
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError("Unable to register right now. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -261,6 +290,15 @@ export default function LoginPage() {
               lang === "en" ? "Get Started" : "शुरू करें"
             )}
           </button>
+
+          {submitError && (
+            <p className="text-sm text-red-600 text-center">{submitError}</p>
+          )}
+
+          <p className="text-xs text-center text-ink-muted pt-1">
+            Admin / Ops user? Use the separate
+            <a href="/admin/login" className="font-semibold text-navy hover:underline ml-1">admin sign-in</a>.
+          </p>
         </form>
       </motion.div>
     </div>

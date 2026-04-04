@@ -1,31 +1,111 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { Check } from "lucide-react";
 import PayoutCard from "@/components/gridguard/PayoutCard";
-import { mockPayouts, EVENT_ICONS } from "@/lib/mock-data";
+import type { Payout } from "@/lib/mock-data";
+import { EVENT_ICONS } from "@/lib/mock-data";
 import Link from "next/link";
+import { ApiError, apiGet } from "@/lib/api";
+import {
+  formatDurationHours,
+  formatIsoToUi,
+  getAccessToken,
+  toEventLabel,
+  toUiEventType,
+  zoneFromH3,
+} from "@/lib/gridguard";
 
-const FILTERS = ["All", "Rain", "Heat", "AQI", "Outage"] as const;
+const FILTERS = ["All", "Rain", "Heat", "AQI", "Traffic", "Outage"] as const;
+
+type AuthMeResponse = {
+  partner: {
+    id: string;
+    full_name: string;
+    city: string;
+    primary_zone_h3: string | null;
+  };
+};
+
+type HistoryResponse = {
+  payouts: Array<{
+    id: string;
+    amount: number;
+    status: string;
+    mock_reference: string;
+    created_at: string;
+    duration_hours: number;
+    rate_per_hour: number;
+    event_type?: string;
+    h3_cell?: string;
+  }>;
+};
+
+type WalletLedgerSummaryResponse = {
+  summary: {
+    payout_credits: number;
+    manual_additions: number;
+    premium_deductions: number;
+    withdrawals: number;
+  };
+};
+
+type UiHistoryPayout = Payout & {
+  createdAt: string;
+  ratePerHour: number;
+};
+
+function bucketForDate(isoDate: string): "Today" | "Yesterday" | "This Week" {
+  const date = new Date(isoDate);
+  const now = new Date();
+
+  if (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  ) {
+    return "Today";
+  }
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (
+    date.getFullYear() === yesterday.getFullYear() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getDate() === yesterday.getDate()
+  ) {
+    return "Yesterday";
+  }
+
+  return "This Week";
+}
 
 function HistoryContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const payoutId = searchParams.get("payout");
   const [showSuccess, setShowSuccess] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string>("All");
   const [countUp, setCountUp] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [payouts, setPayouts] = useState<UiHistoryPayout[]>([]);
+  const [walletSummary, setWalletSummary] = useState<WalletLedgerSummaryResponse["summary"] | null>(null);
+
+  const highlightedPayout = payoutId ? payouts.find((payout) => payout.id === payoutId) || null : null;
 
   useEffect(() => {
-    if (payoutId) {
+    if (payoutId && highlightedPayout) {
       setShowSuccess(true);
       // Count-up animation
-      const target = 50;
+      const target = Math.round(highlightedPayout.amount);
       let current = 0;
       const timer = setInterval(() => {
-        current += 2;
+        current += Math.max(1, Math.round(target / 25));
         if (current >= target) {
           setCountUp(target);
           clearInterval(timer);
@@ -44,11 +124,72 @@ function HistoryContent() {
       }, 500);
       return () => clearInterval(timer);
     }
-  }, [payoutId]);
+  }, [payoutId, highlightedPayout]);
+
+  useEffect(() => {
+    const run = async () => {
+      const token = getAccessToken();
+      if (!token) {
+        router.replace("/login");
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError("");
+
+        const me = await apiGet<AuthMeResponse>("/auth/me", token);
+        const fallbackZone = zoneFromH3(me.partner.primary_zone_h3);
+        const partnerCity = `${me.partner.city.charAt(0).toUpperCase()}${me.partner.city.slice(1)}`;
+
+        const [response, ledger] = await Promise.all([
+          apiGet<HistoryResponse>("/payouts/my-history?limit=100", token),
+          apiGet<WalletLedgerSummaryResponse>("/wallet/ledger?limit=1", token).catch(() => null),
+        ]);
+        const mapped: UiHistoryPayout[] = response.payouts.map((payout) => {
+          const uiEventType = toUiEventType(payout.event_type);
+          const uiStatus = payout.status === "paid" ? "paid" : payout.status === "failed" ? "flagged" : "pending";
+
+          return {
+            id: payout.id,
+            partnerId: me.partner.id,
+            partnerName: me.partner.full_name,
+            zone: zoneFromH3(payout.h3_cell) || fallbackZone,
+            eventType: uiEventType,
+            eventName: toEventLabel(payout.event_type),
+            amount: Math.round(payout.amount),
+            timestamp: formatIsoToUi(payout.created_at),
+            status: uiStatus,
+            txHash: payout.mock_reference || payout.id,
+            city: partnerCity,
+            duration: formatDurationHours(payout.duration_hours),
+            partnerCount: undefined,
+            createdAt: payout.created_at,
+            ratePerHour: payout.rate_per_hour,
+          };
+        });
+
+        setPayouts(mapped);
+        if (ledger) {
+          setWalletSummary(ledger.summary);
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        setError(err instanceof ApiError ? err.message : "Unable to load payout history.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    run();
+  }, [router]);
 
   const filteredPayouts = activeFilter === "All"
-    ? mockPayouts
-    : mockPayouts.filter(p => p.eventType === activeFilter.toLowerCase());
+    ? payouts
+    : payouts.filter((payout) => payout.eventType === activeFilter.toLowerCase());
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
@@ -98,7 +239,7 @@ function HistoryContent() {
                 transition={{ delay: 0.8 }}
                 className="text-white/60 text-sm mb-2"
               >
-                Zone B4F2 rain disruption — 1 hr covered
+                Zone {highlightedPayout?.zone || "N/A"} {highlightedPayout?.eventName || "disruption"} — {highlightedPayout?.duration || "covered"}
               </motion.p>
 
               <motion.p
@@ -107,7 +248,7 @@ function HistoryContent() {
                 transition={{ delay: 0.9 }}
                 className="text-white/40 text-xs font-mono mb-6"
               >
-                MOCK-RAIN-a3f2b1c9
+                {highlightedPayout?.txHash || "-"}
               </motion.p>
 
               {/* Breakdown card */}
@@ -119,10 +260,10 @@ function HistoryContent() {
               >
                 <div className="space-y-2 text-sm">
                   {[
-                    ["Event", "Zone B4F2 Rainfall"],
-                    ["Duration", "1 hour"],
-                    ["Rate", "₹50/hr"],
-                    ["Total", "₹50"],
+                    ["Event", `Zone ${highlightedPayout?.zone || "N/A"} ${highlightedPayout?.eventName || "Disruption"}`],
+                    ["Duration", highlightedPayout?.duration || "-"],
+                    ["Rate", `₹${Math.round(highlightedPayout?.ratePerHour || 0)}/hr`],
+                    ["Total", `₹${Math.round(highlightedPayout?.amount || 0)}`],
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between">
                       <span className="text-white/60">{label}</span>
@@ -161,6 +302,34 @@ function HistoryContent() {
       {/* Page Header */}
       <h1 className="text-xl font-bold text-ink-primary mb-4">Payout History</h1>
 
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Filter Chips */}
+      {walletSummary && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-5">
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+            <p className="text-[11px] uppercase tracking-wide text-ink-muted">Payouts</p>
+            <p className="text-sm font-semibold text-ink-primary mt-1">₹{Math.round(walletSummary.payout_credits)}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+            <p className="text-[11px] uppercase tracking-wide text-ink-muted">Added</p>
+            <p className="text-sm font-semibold text-ink-primary mt-1">₹{Math.round(walletSummary.manual_additions)}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+            <p className="text-[11px] uppercase tracking-wide text-ink-muted">Premium</p>
+            <p className="text-sm font-semibold text-ink-primary mt-1">₹{Math.round(walletSummary.premium_deductions)}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+            <p className="text-[11px] uppercase tracking-wide text-ink-muted">Withdrawn</p>
+            <p className="text-sm font-semibold text-ink-primary mt-1">₹{Math.round(walletSummary.withdrawals)}</p>
+          </div>
+        </div>
+      )}
+
       {/* Filter Chips */}
       <div className="flex gap-2 mb-6 overflow-x-auto hide-scrollbar">
         {FILTERS.map((filter) => (
@@ -181,11 +350,13 @@ function HistoryContent() {
 
       {/* Payout List */}
       <div className="space-y-4">
+        {loading && (
+          <div className="text-sm text-ink-muted">Loading payout history...</div>
+        )}
+
         {["Today", "Yesterday", "This Week"].map((group) => {
-          const groupPayouts = filteredPayouts.filter(p => {
-            if (group === "Today") return p.timestamp.includes("Today");
-            if (group === "Yesterday") return p.timestamp.includes("Yesterday");
-            return !p.timestamp.includes("Today") && !p.timestamp.includes("Yesterday");
+          const groupPayouts = filteredPayouts.filter((payout) => {
+            return bucketForDate(payout.createdAt) === group;
           });
           if (groupPayouts.length === 0) return null;
           return (
@@ -201,6 +372,12 @@ function HistoryContent() {
             </div>
           );
         })}
+
+        {!loading && filteredPayouts.length === 0 && (
+          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-sm text-ink-muted">
+            No payouts found for this filter yet.
+          </div>
+        )}
       </div>
     </div>
   );

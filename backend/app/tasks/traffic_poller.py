@@ -39,58 +39,145 @@ def poll_traffic_events():
     asyncio.run(_poll_traffic())
 
 
+async def _get_congestion_ratio_ors(
+    client: httpx.AsyncClient,
+    corridors: list[list[float]],
+    ors_api_key: str,
+) -> float | None:
+    response = await client.post(
+        "https://api.openrouteservice.org/v2/matrix/driving-car",
+        json={
+            "locations": corridors,
+            "metrics": ["duration"],
+        },
+        headers={
+            "Authorization": ors_api_key,
+            "Content-Type": "application/json",
+        },
+    )
+
+    data = response.json()
+    durations = data.get("durations", [])
+    if not durations:
+        return None
+
+    flat = [duration for row in durations for duration in row if duration and duration > 0]
+    if not flat:
+        return None
+
+    avg_duration = sum(flat) / len(flat)
+    return avg_duration / FREE_FLOW_BASELINE
+
+
+async def _get_congestion_ratio_tomtom(
+    client: httpx.AsyncClient,
+    lat: float,
+    lng: float,
+    tomtom_api_key: str,
+) -> float | None:
+    response = await client.get(
+        "https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json",
+        params={
+            "key": tomtom_api_key,
+            "point": f"{lat},{lng}",
+            "unit": "KMPH",
+        },
+    )
+    data = response.json().get("flowSegmentData", {})
+
+    current_speed = float(data.get("currentSpeed", 0) or 0)
+    free_flow_speed = float(data.get("freeFlowSpeed", 0) or 0)
+    if free_flow_speed <= 0:
+        return None
+
+    effective_current = max(current_speed, 5.0)
+    return free_flow_speed / effective_current
+
+
+async def _ingest_traffic_event(
+    client: httpx.AsyncClient,
+    *,
+    base_url: str,
+    h3_cell: str,
+    city: str,
+    congestion_ratio: float,
+    source_api: str,
+    internal_key: str,
+) -> None:
+    severity = min(max((congestion_ratio - 1.0) / 1.2, 0.0), 1.0)
+    await client.post(
+        f"{base_url}/grid/events/ingest",
+        json={
+            "h3_cell": h3_cell,
+            "city": city,
+            "event_type": "road_saturation",
+            "severity": round(severity, 4),
+            "raw_value": round(congestion_ratio, 4),
+            "source_api": source_api,
+        },
+        headers={"X-Internal-Key": internal_key},
+    )
+
+
 async def _poll_traffic():
     import h3
     from app.config import settings
+    base_url = settings.INTERNAL_API_BASE_URL.rstrip("/")
 
-    if not settings.ORS_API_KEY or settings.ORS_API_KEY == "your-ors-key":
-        print("⚠️  ORS API key not configured, skipping traffic poll")
+    ors_enabled = bool(settings.ORS_API_KEY and settings.ORS_API_KEY != "your-ors-key")
+    tomtom_enabled = bool(settings.TOMTOM_API_KEY)
+
+    if not ors_enabled and not tomtom_enabled:
+        print("⚠️  ORS and TOMTOM keys are not configured, skipping traffic poll")
         return
 
     async with httpx.AsyncClient(timeout=20.0) as client:
         for city, corridors in CITY_CORRIDORS.items():
             try:
-                response = await client.post(
-                    "https://api.openrouteservice.org/v2/matrix/driving-car",
-                    json={
-                        "locations": corridors,
-                        "metrics": ["duration"],
-                    },
-                    headers={
-                        "Authorization": settings.ORS_API_KEY,
-                        "Content-Type": "application/json",
-                    },
-                )
+                congestion_ratio = None
+                source_api = ""
 
-                data = response.json()
-                durations = data.get("durations", [])
+                if ors_enabled:
+                    try:
+                        congestion_ratio = await _get_congestion_ratio_ors(
+                            client,
+                            corridors,
+                            settings.ORS_API_KEY,
+                        )
+                        if congestion_ratio is not None:
+                            source_api = "openrouteservice"
+                    except Exception as ors_error:
+                        print(f"⚠️  ORS traffic poll failed for {city}: {ors_error}")
 
-                if not durations:
+                if congestion_ratio is None and tomtom_enabled:
+                    try:
+                        lat, lng = corridors[0][1], corridors[0][0]
+                        congestion_ratio = await _get_congestion_ratio_tomtom(
+                            client,
+                            lat,
+                            lng,
+                            settings.TOMTOM_API_KEY,
+                        )
+                        if congestion_ratio is not None:
+                            source_api = "tomtom"
+                    except Exception as tomtom_error:
+                        print(f"⚠️  TomTom traffic poll failed for {city}: {tomtom_error}")
+
+                if congestion_ratio is None:
                     continue
 
-                # Calculate average duration
-                flat = [d for row in durations for d in row if d and d > 0]
-                avg_duration = sum(flat) / len(flat) if flat else 0
-
-                congestion_ratio = avg_duration / FREE_FLOW_BASELINE
-
-                if congestion_ratio > 1.5:
+                if congestion_ratio >= 1.0:
                     lat, lng = corridors[0][1], corridors[0][0]
                     h3_cell = h3.latlng_to_cell(lat, lng, 9)
-
-                    async with httpx.AsyncClient(timeout=10.0) as ingest_client:
-                        await ingest_client.post(
-                            "http://localhost:8000/grid/events/ingest",
-                            json={
-                                "h3_cell": h3_cell,
-                                "city": city,
-                                "event_type": "road_saturation",
-                                "severity": min(congestion_ratio / 3.0, 1.0),
-                                "raw_value": round(congestion_ratio, 4),
-                                "source_api": "openrouteservice",
-                            },
-                            headers={"X-Internal-Key": settings.INTERNAL_API_KEY},
-                        )
+                    await _ingest_traffic_event(
+                        client,
+                        base_url=base_url,
+                        h3_cell=h3_cell,
+                        city=city,
+                        congestion_ratio=congestion_ratio,
+                        source_api=source_api,
+                        internal_key=settings.INTERNAL_API_KEY,
+                    )
 
             except Exception as e:
                 print(f"⚠️  Traffic poll failed for {city}: {e}")

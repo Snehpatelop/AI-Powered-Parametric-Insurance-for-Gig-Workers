@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Application code
 COPY . .
+RUN chmod +x scripts/railway_start.sh
 
 # Create models directory
 RUN mkdir -p models

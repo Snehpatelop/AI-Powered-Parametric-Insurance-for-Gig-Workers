@@ -7,17 +7,17 @@ from typing import List, Optional
 
 
 THRESHOLDS = {
-    "rainfall": 15.0,     # mm/hr
-    "aqi": 300.0,         # AQI index
-    "heat": 45.0,         # °C max (38°C baseline)
-    "traffic": 2.0,       # congestion ratio
+    "rainfall": 12.0,     # mm/hr for meaningful risk impact
+    "aqi": 250.0,         # AQI index where caution should be obvious
+    "heat": 43.0,         # °C max (35°C baseline)
+    "traffic": 1.6,       # congestion ratio against free-flow baseline
 }
 
 WEIGHTS = {
-    "rainfall": 0.40,
+    "rainfall": 0.35,
     "aqi": 0.30,
     "heat": 0.20,
-    "traffic": 0.10,
+    "traffic": 0.15,
 }
 
 PAYOUT_RATES = {
@@ -46,30 +46,39 @@ class WorkabilityService:
         for event in active_events:
             event_type = event.get("event_type", "")
             raw_value = event.get("raw_value", 0.0)
+            severity = float(event.get("severity", 0.0) or 0.0)
 
             if event_type == "rainfall":
-                rainfall_norm = max(rainfall_norm, min(raw_value / 15.0, 1.0))
+                rainfall_norm = max(
+                    rainfall_norm,
+                    min(max(raw_value / THRESHOLDS["rainfall"], severity), 1.0),
+                )
             elif event_type == "aqi":
-                aqi_norm = max(aqi_norm, min(raw_value / 300.0, 1.0))
+                aqi_norm = max(
+                    aqi_norm,
+                    min(max(raw_value / THRESHOLDS["aqi"], severity), 1.0),
+                )
             elif event_type == "heat":
-                heat_norm = max(heat_norm, min(max(raw_value - 38.0, 0) / 7.0, 1.0))
+                heat_from_temp = max(raw_value - 35.0, 0) / 8.0
+                heat_norm = max(heat_norm, min(max(heat_from_temp, severity), 1.0))
             elif event_type in ("road_saturation", "traffic"):
-                traffic_norm = max(traffic_norm, min(raw_value, 1.0))
+                traffic_from_ratio = max(raw_value - 1.0, 0) / 1.2
+                traffic_norm = max(traffic_norm, min(max(traffic_from_ratio, severity), 1.0))
 
         score = 1.0 - (
-            0.40 * rainfall_norm
-            + 0.30 * aqi_norm
-            + 0.20 * heat_norm
-            + 0.10 * traffic_norm
+            WEIGHTS["rainfall"] * rainfall_norm
+            + WEIGHTS["aqi"] * aqi_norm
+            + WEIGHTS["heat"] * heat_norm
+            + WEIGHTS["traffic"] * traffic_norm
         )
         return max(0.0, min(1.0, round(score, 4)))
 
     @staticmethod
     def get_status(score: float) -> str:
         """Map workability score to status string."""
-        if score >= 0.70:
+        if score >= 0.95:
             return "safe"
-        elif score >= 0.40:
+        elif score >= 0.85:
             return "caution"
         else:
             return "disrupted"

@@ -12,6 +12,7 @@ const DOT_COLORS: Record<string, string> = {
   heat: "bg-orange-500",
   aqi: "bg-purple-500",
   outage: "bg-violet-500",
+  traffic: "bg-amber-500",
 };
 
 export default function PayoutCard({ payout }: PayoutCardProps) {
@@ -26,6 +27,11 @@ export default function PayoutCard({ payout }: PayoutCardProps) {
       <div className="flex items-center gap-4 flex-shrink-0">
         <span className="text-sm font-bold text-ink-primary">₹{payout.amount}</span>
         <span className="text-xs text-ink-muted">{payout.timestamp}</span>
+        {payout.provider && (
+          <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold uppercase bg-slate-100 text-slate-700">
+            {payout.provider}
+          </span>
+        )}
         <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${
           payout.status === "paid" ? "bg-green-100 text-green-700" :
           payout.status === "pending" ? "bg-amber-100 text-amber-700" :

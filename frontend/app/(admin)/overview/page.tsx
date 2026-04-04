@@ -1,81 +1,204 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Users, CreditCard, TrendingDown, AlertTriangle } from "lucide-react";
+import { Users, CreditCard, TrendingUp, AlertTriangle } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Area, AreaChart, Legend,
+  Tooltip, ResponsiveContainer, Area, AreaChart, Legend, Line, ReferenceLine,
 } from "recharts";
 import KPICard from "@/components/gridguard/KPICard";
 import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
-import { generateLossRatioData, generatePremiumPayoutData, formatINR } from "@/lib/mock-data";
+import Link from "next/link";
+import { ApiError, apiGet } from "@/lib/api";
+import { formatIsoToUi, getAccessToken, zoneFromH3 } from "@/lib/gridguard";
 
-const lossRatioData = generateLossRatioData(30);
-const premiumPayoutData = generatePremiumPayoutData(8);
+type SummaryResponse = {
+  active_partners: number;
+  payouts_today_amount: number;
+  payouts_today_count: number;
+  loss_ratio_30d: number;
+  net_profit_30d: number;
+  profit_margin_30d: number;
+  fraud_flags_pending: number;
+  premium_collected_this_week: number;
+  top_disrupted_zones: Array<{
+    _id: string;
+    event_count: number;
+    avg_severity: number;
+    city?: string;
+  }>;
+  system_health: {
+    ws_connections: number;
+    redis_ping_ms: number;
+    db_ping_ms: number;
+  };
+};
 
-const ACTIVE_EVENTS = [
-  { zone: "B4F2", event: "Rainfall", partners: 234, time: "12 min ago", color: "🔴" },
-  { zone: "A2C1", event: "Heat Alert", partners: 89, time: "28 min ago", color: "🟠" },
-  { zone: "D7E9", event: "App Outage", partners: 45, time: "1 hr ago", color: "🟡" },
-  { zone: "C3F1", event: "AQI Warning", partners: 67, time: "2 hr ago", color: "🟢" },
-  { zone: "E5A2", event: "Storm Watch", partners: 112, time: "3 hr ago", color: "🔵" },
-];
+type LossRatioResponse = {
+  data: Array<{
+    period: string;
+    total_payouts: number;
+    total_premiums: number;
+    net_profit: number;
+    profit_margin: number | null;
+    payout_count: number;
+    policy_count: number;
+    loss_ratio: number | null;
+  }>;
+};
 
-const RECENT_PAYOUTS = [
-  { name: "Rajesh K.", amount: "₹50", zone: "B4F2", time: "2 min ago" },
-  { name: "Priya M.", amount: "₹35", zone: "A2C1", time: "5 min ago" },
-  { name: "Arjun S.", amount: "₹45", zone: "D7E9", time: "8 min ago" },
-  { name: "Divya R.", amount: "₹40", zone: "C3F1", time: "12 min ago" },
-  { name: "Karan P.", amount: "₹55", zone: "E5A2", time: "15 min ago" },
-];
+type RecentPayoutsResponse = {
+  payouts: Array<{
+    id: string;
+    partner_name: string;
+    amount: number;
+    h3_cell: string;
+    status: string;
+    created_at: string;
+  }>;
+};
 
-const sparkline1 = [12, 14, 13, 15, 14, 16, 15, 17, 16, 18];
-const sparkline2 = [5, 6, 7, 6, 8, 7, 9, 8, 9, 10];
-const sparkline3 = [60, 58, 56, 57, 55, 54, 55, 53, 54, 54];
-const sparkline4 = [1, 1, 2, 1, 2, 2, 3, 2, 3, 3];
+function formatINR(amount: number): string {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
 
 export default function OverviewPage() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [summary, setSummary] = useState<SummaryResponse | null>(null);
+  const [dailyLoss, setDailyLoss] = useState<LossRatioResponse["data"]>([]);
+  const [weeklyLoss, setWeeklyLoss] = useState<LossRatioResponse["data"]>([]);
+  const [recentPayouts, setRecentPayouts] = useState<RecentPayoutsResponse["payouts"]>([]);
+
+  useEffect(() => {
+    const run = async () => {
+      const token = getAccessToken();
+      if (!token) {
+        setError("Login required to view admin analytics.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError("");
+
+        const [summaryRes, dailyRes, weeklyRes, payoutsRes] = await Promise.all([
+          apiGet<SummaryResponse>("/admin/analytics/summary", token),
+          apiGet<LossRatioResponse>("/admin/analytics/loss-ratio?granularity=day", token),
+          apiGet<LossRatioResponse>("/admin/analytics/loss-ratio?granularity=week", token),
+          apiGet<RecentPayoutsResponse>("/admin/payouts/recent?limit=8", token),
+        ]);
+
+        setSummary(summaryRes);
+        setDailyLoss(dailyRes.data);
+        setWeeklyLoss(weeklyRes.data);
+        setRecentPayouts(payoutsRes.payouts);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          setError("Admin access required. Use an approved admin account to continue.");
+        } else {
+          setError(err instanceof ApiError ? err.message : "Unable to load overview analytics.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    run();
+  }, []);
+
+  const profitTrendData = useMemo(
+    () => dailyLoss.slice(-30).map((row) => ({
+      date: row.period,
+      net_profit: Number((row.net_profit || 0).toFixed(2)),
+    })),
+    [dailyLoss],
+  );
+
+  const premiumPayoutData = useMemo(
+    () => weeklyLoss.slice(-8).map((row) => ({
+      week: row.period,
+      premium: row.total_premiums,
+      payouts: row.total_payouts,
+      profit: row.total_premiums - row.total_payouts,
+    })),
+    [weeklyLoss],
+  );
+
+  const profitability = useMemo(() => {
+    const totalWeeks = premiumPayoutData.length;
+    const profitableWeeks = premiumPayoutData.filter((row) => row.profit >= 0).length;
+    return {
+      profitableWeeks,
+      totalWeeks,
+    };
+  }, [premiumPayoutData]);
+
+  const sparklinePayouts = premiumPayoutData.slice(-10).map((row) => Math.round(row.payouts));
+  const sparklinePremiums = premiumPayoutData.slice(-10).map((row) => Math.round(row.premium));
+  const sparklineProfit = dailyLoss.slice(-10).map((row) => Math.round(row.net_profit || 0));
+  const sparklineFlags = summary
+    ? [
+      Math.max(summary.fraud_flags_pending - 3, 0),
+      Math.max(summary.fraud_flags_pending - 2, 0),
+      Math.max(summary.fraud_flags_pending - 1, 0),
+      summary.fraud_flags_pending,
+    ]
+    : [];
+
   return (
     <div className="flex gap-6">
       {/* Main Content */}
       <div className="flex-1 min-w-0">
+        {error && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
           <KPICard
             title="Active Partners"
-            value="42,800"
-            change="+3.2% ↑"
+            value={summary ? summary.active_partners.toLocaleString("en-IN") : "-"}
+            change={loading ? "Loading" : "Live"}
             changeType="positive"
             icon={Users}
             iconColor="bg-blue-100 text-blue-600"
-            sparklineData={sparkline1}
+            sparklineData={sparklinePremiums}
           />
           <KPICard
             title="Payouts Today"
-            value="₹8.4L"
-            change="+12% ↑"
+            value={summary ? formatINR(summary.payouts_today_amount) : "-"}
+            change={summary ? `${summary.payouts_today_count} paid` : "Loading"}
             changeType="positive"
             icon={CreditCard}
             iconColor="bg-green-100 text-green-600"
-            sparklineData={sparkline2}
+            sparklineData={sparklinePayouts}
           />
           <KPICard
-            title="Loss Ratio"
-            value="54.2%"
-            change="-2.1% ↓"
-            changeType="negative"
-            icon={TrendingDown}
-            iconColor="bg-amber-100 text-amber-600"
-            sparklineData={sparkline3}
+            title="Net Profit (30d)"
+            value={summary ? formatINR(summary.net_profit_30d) : "-"}
+            change={summary ? `${(summary.profit_margin_30d * 100).toFixed(1)}% margin` : "Loading"}
+            changeType={summary && summary.net_profit_30d < 0 ? "negative" : "positive"}
+            icon={TrendingUp}
+            iconColor="bg-emerald-100 text-emerald-700"
+            sparklineData={sparklineProfit}
           />
           <KPICard
-            title="System Load"
-            value="Low"
-            change="Stable"
+            title="Fraud Flags Pending"
+            value={summary ? String(summary.fraud_flags_pending) : "-"}
+            change={loading ? "Loading" : "Needs review"}
             changeType="positive"
             icon={AlertTriangle}
             iconColor="bg-red-100 text-red-600"
-            sparklineData={sparkline4}
+            sparklineData={sparklineFlags}
           />
         </div>
 
@@ -87,20 +210,23 @@ export default function OverviewPage() {
             transition={{ delay: 0.3 }}
             className="bg-white rounded-2xl shadow-card p-6"
           >
-            <h3 className="text-sm font-semibold text-ink-primary mb-4">Loss Ratio Trend (30 Days)</h3>
-            <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={lossRatioData}>
+            <h3 className="text-sm font-semibold text-ink-primary mb-4">Net Profit Trend (30 Days)</h3>
+            <ResponsiveContainer width="100%" height={220} minWidth={0} minHeight={1}>
+              <AreaChart data={profitTrendData}>
                 <defs>
-                  <linearGradient id="colorRatio" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1A3C5E" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#1A3C5E" stopOpacity={0}/>
+                  <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#16a34a" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#16a34a" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                 <XAxis dataKey="date" hide />
-                <YAxis tick={{ fontSize: 10 }} domain={[40, 70]} unit="%" />
-                <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }} />
-                <Area type="monotone" dataKey="ratio" stroke="#1A3C5E" fillOpacity={1} fill="url(#colorRatio)" />
+                <YAxis tick={{ fontSize: 10 }} tickFormatter={(value) => `₹${Math.round(Number(value) / 1000)}K`} />
+                <Tooltip
+                  contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}
+                  formatter={(value) => formatINR(Number(value || 0))}
+                />
+                <Area type="monotone" dataKey="net_profit" stroke="#16a34a" fillOpacity={1} fill="url(#colorProfit)" />
               </AreaChart>
             </ResponsiveContainer>
           </motion.div>
@@ -112,21 +238,53 @@ export default function OverviewPage() {
             className="bg-white rounded-2xl shadow-card p-6"
           >
             <h3 className="text-sm font-semibold text-ink-primary mb-4">Premium vs Payouts (8 Weeks)</h3>
-            <ResponsiveContainer width="100%" height={220}>
+            <ResponsiveContainer width="100%" height={220} minWidth={0} minHeight={1}>
               <BarChart data={premiumPayoutData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                 <XAxis dataKey="week" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${(v/1000).toFixed(0)}K`} />
+                <YAxis yAxisId="amount" tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${(v/1000).toFixed(0)}K`} />
+                <YAxis
+                  yAxisId="profit"
+                  orientation="right"
+                  tick={{ fontSize: 10 }}
+                  tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}K`}
+                />
                 <Tooltip
                   contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  formatter={(value: any) => formatINR(value as number)}
+                  formatter={(value, name) => {
+                    const amount = Number(value || 0);
+                    if (name === "Net Profit") {
+                      return [
+                        `${formatINR(Math.abs(amount))} ${amount >= 0 ? "profit" : "loss"}`,
+                        name,
+                      ];
+                    }
+                    return [formatINR(amount), name];
+                  }}
                 />
                 <Legend />
-                <Bar dataKey="premium" fill="#1A3C5E" radius={[4, 4, 0, 0]} name="Premium" />
-                <Bar dataKey="payouts" fill="#F5A623" radius={[4, 4, 0, 0]} name="Payouts" />
+                <ReferenceLine yAxisId="profit" y={0} stroke="#94a3b8" strokeDasharray="4 4" />
+                <Bar yAxisId="amount" dataKey="premium" fill="#1A3C5E" radius={[4, 4, 0, 0]} name="Premium" />
+                <Bar yAxisId="amount" dataKey="payouts" fill="#F5A623" radius={[4, 4, 0, 0]} name="Payouts" />
+                <Line
+                  yAxisId="profit"
+                  type="monotone"
+                  dataKey="profit"
+                  stroke="#16a34a"
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                  name="Net Profit"
+                />
               </BarChart>
             </ResponsiveContainer>
+            <div className="mt-3 flex items-center justify-between text-xs text-ink-muted">
+              <p>
+                Profitable weeks: {profitability.profitableWeeks}/{profitability.totalWeeks || "-"}
+              </p>
+              <p>
+                Rolling margin: {summary ? `${(summary.profit_margin_30d * 100).toFixed(1)}%` : "-"}
+              </p>
+            </div>
           </motion.div>
         </div>
 
@@ -134,7 +292,7 @@ export default function OverviewPage() {
         <div className="bg-white rounded-2xl shadow-card overflow-hidden">
           <div className="p-6 border-b border-slate-100 flex items-center justify-between">
             <h3 className="font-semibold text-ink-primary">Recent Automated Payouts</h3>
-            <button className="text-sm text-navy font-semibold">View All</button>
+            <Link href="/payouts" className="text-sm text-navy font-semibold">View All</Link>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left">
@@ -148,19 +306,32 @@ export default function OverviewPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {RECENT_PAYOUTS.map((payout, i) => (
-                  <tr key={i} className="text-sm">
-                    <td className="px-6 py-4 font-medium text-ink-primary">{payout.name}</td>
-                    <td className="px-6 py-4 font-bold text-green-600">{payout.amount}</td>
+                {recentPayouts.map((payout) => (
+                  <tr key={payout.id} className="text-sm">
+                    <td className="px-6 py-4 font-medium text-ink-primary">{payout.partner_name || "Unknown"}</td>
+                    <td className="px-6 py-4 font-bold text-green-600">{formatINR(payout.amount)}</td>
                     <td className="px-6 py-4">
-                      <ZoneHexBadge zone={payout.zone} />
+                      <ZoneHexBadge zone={zoneFromH3(payout.h3_cell)} />
                     </td>
-                    <td className="px-6 py-4 text-ink-secondary">{payout.time}</td>
+                    <td className="px-6 py-4 text-ink-secondary">{formatIsoToUi(payout.created_at)}</td>
                     <td className="px-6 py-4">
-                      <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold">Success</span>
+                      <span className={`px-2 py-1 rounded-full text-xs font-bold ${
+                        payout.status === "paid"
+                          ? "bg-green-100 text-green-700"
+                          : payout.status === "failed"
+                            ? "bg-red-100 text-red-700"
+                            : "bg-amber-100 text-amber-700"
+                      }`}>{payout.status}</span>
                     </td>
                   </tr>
                 ))}
+                {!loading && recentPayouts.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-8 text-sm text-ink-muted text-center">
+                      No recent payouts available.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -175,35 +346,38 @@ export default function OverviewPage() {
             Active Climate Events
           </h3>
           <div className="space-y-4">
-            {ACTIVE_EVENTS.map((event, i) => (
-              <div key={i} className="flex flex-col gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
+            {(summary?.top_disrupted_zones || []).slice(0, 5).map((event) => (
+              <div key={event._id} className="flex flex-col gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-navy bg-white px-2 py-1 rounded-lg border border-slate-200">
-                    Zone {event.zone}
+                    Zone {zoneFromH3(event._id)}
                   </span>
-                  <span className="text-[10px] text-ink-secondary">{event.time}</span>
+                  <span className="text-[10px] text-ink-secondary">avg sev {event.avg_severity.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium flex items-center gap-1">
-                    {event.color} {event.event}
+                  <span className="text-sm font-medium flex items-center gap-1 text-ink-primary">
+                    {event.city || "unknown city"}
                   </span>
-                  <span className="text-xs font-bold text-navy">{event.partners} partners</span>
+                  <span className="text-xs font-bold text-navy">{event.event_count} active events</span>
                 </div>
               </div>
             ))}
+            {!loading && (summary?.top_disrupted_zones || []).length === 0 && (
+              <p className="text-sm text-ink-muted">No active disruption zones right now.</p>
+            )}
           </div>
-          <button className="w-full mt-4 py-3 text-sm font-bold text-navy border border-navy/10 rounded-xl hover:bg-slate-50 transition-colors">
+          <Link href="/admin-live-map" className="w-full mt-4 py-3 text-sm font-bold text-navy border border-navy/10 rounded-xl hover:bg-slate-50 transition-colors block text-center">
             Open Event Map
-          </button>
+          </Link>
         </div>
 
         <div className="bg-navy rounded-2xl p-6 text-white relative overflow-hidden">
           <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-xl" />
           <h3 className="font-bold relative z-10">Smart Audits</h3>
           <p className="text-xs opacity-70 mt-1 mb-4 relative z-10">We&apos;ve flagged 12 anomalies requiring manual review today.</p>
-          <button className="px-4 py-2 bg-white text-navy text-xs font-bold rounded-lg relative z-10">
+          <Link href="/fraud" className="inline-block px-4 py-2 bg-white text-navy text-xs font-bold rounded-lg relative z-10">
             Start Review
-          </button>
+          </Link>
         </div>
       </div>
     </div>

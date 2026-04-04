@@ -1,9 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Home, Map, Clock, User, Bell } from "lucide-react";
-import { useState } from "react";
+import { Home, Map, Clock, User, Bell, LogOut } from "lucide-react";
+import { ApiError, apiGet, apiPatch } from "@/lib/api";
+import { getAccessToken, zoneFromH3 } from "@/lib/gridguard";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Home", icon: Home },
@@ -12,9 +14,111 @@ const NAV_ITEMS = [
   { href: "/profile", label: "Profile", icon: User },
 ];
 
+type AuthMeResponse = {
+  partner: {
+    full_name: string;
+    preferred_language: "en" | "hi" | "ta" | "te";
+    primary_zone_h3: string | null;
+  };
+};
+
+type NotificationSummaryResponse = {
+  total: number;
+};
+
+type PreferencesResponse = {
+  preferred_language: "en" | "hi" | "ta" | "te";
+};
+
 export default function RiderLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const pathname = usePathname();
-  const [lang, setLang] = useState<"en" | "hi">("en");
+  const [lang, setLang] = useState<"en" | "hi" | "ta" | "te">("en");
+  const [riderName, setRiderName] = useState("Rider");
+  const [zone, setZone] = useState("N/A");
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [languageSaving, setLanguageSaving] = useState(false);
+
+  const initials = useMemo(() => {
+    const parts = riderName.split(" ").filter(Boolean);
+    return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() || "").join("") || "RD";
+  }, [riderName]);
+
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    const loadIdentity = async () => {
+      try {
+        const me = await apiGet<AuthMeResponse>("/auth/me", token);
+        setRiderName(me.partner.full_name);
+        setLang(me.partner.preferred_language || "en");
+        setZone(zoneFromH3(me.partner.primary_zone_h3));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          router.replace("/login");
+        }
+      }
+    };
+
+    const loadSummary = async () => {
+      try {
+        const summary = await apiGet<NotificationSummaryResponse>("/auth/notifications/summary", token);
+        setNotificationCount(summary.total);
+      } catch {
+        // Keep the current count during temporary failures.
+      }
+    };
+
+    void loadIdentity();
+    void loadSummary();
+
+    const timer = window.setInterval(loadSummary, 30000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  const signOut = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("gridguard_access_token");
+      localStorage.removeItem("gridguard_refresh_token");
+      localStorage.removeItem("gridguard_partner_id");
+      localStorage.removeItem("gridguard_wallet_balance");
+      sessionStorage.removeItem("gridguard_email");
+      sessionStorage.removeItem("gridguard_name");
+      sessionStorage.removeItem("gridguard_otp_session_id");
+      sessionStorage.removeItem("gridguard_partner_id");
+    }
+    router.replace("/login");
+  };
+
+  const changeLanguage = async (nextLang: "en" | "hi") => {
+    if (nextLang === lang || languageSaving) {
+      return;
+    }
+
+    const token = getAccessToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      setLanguageSaving(true);
+      const response = await apiPatch<PreferencesResponse>(
+        "/auth/me/preferences",
+        { preferred_language: nextLang },
+        token,
+      );
+      setLang(response.preferred_language);
+    } catch {
+      setLang(nextLang);
+    } finally {
+      setLanguageSaving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-surface">
@@ -51,13 +155,19 @@ export default function RiderLayout({ children }: { children: React.ReactNode })
         <div className="p-4 border-t border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-sm font-bold text-white">
-              RK
+              {initials}
             </div>
             <div>
-              <p className="text-sm text-white font-medium">Rajesh K.</p>
-              <p className="text-xs text-white/50">Zone B4F2</p>
+              <p className="text-sm text-white font-medium">{riderName}</p>
+              <p className="text-xs text-white/50">Zone {zone}</p>
             </div>
           </div>
+          <button
+            onClick={signOut}
+            className="mt-3 w-full h-9 rounded-lg border border-white/15 text-white/80 hover:text-white hover:bg-white/10 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign Out
+          </button>
         </div>
       </aside>
 
@@ -65,29 +175,38 @@ export default function RiderLayout({ children }: { children: React.ReactNode })
       <header className="md:hidden fixed top-0 left-0 right-0 h-14 bg-white/80 backdrop-blur-lg border-b border-gray-100 z-40 flex items-center justify-between px-4">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-full bg-navy flex items-center justify-center text-xs font-bold text-white">
-            RK
+            {initials}
           </div>
-          <span className="font-semibold text-sm text-ink-primary">Rajesh K.</span>
+          <span className="font-semibold text-sm text-ink-primary">{riderName}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button className="relative p-2">
+          <button onClick={() => router.push("/history")} className="relative p-2">
             <Bell className="w-5 h-5 text-ink-muted" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
+            {notificationCount > 0 && (
+              <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-red-500 rounded-full text-[10px] text-white font-bold flex items-center justify-center">
+                {notificationCount > 99 ? "99+" : notificationCount}
+              </span>
+            )}
           </button>
           <div className="bg-gray-100 rounded-full p-0.5 flex text-xs">
             <button
-              onClick={() => setLang("en")}
+              onClick={() => changeLanguage("en")}
+              disabled={languageSaving}
               className={`px-2 py-0.5 rounded-full transition ${lang === "en" ? "bg-white shadow-sm font-medium" : "text-ink-muted"}`}
             >
               EN
             </button>
             <button
-              onClick={() => setLang("hi")}
+              onClick={() => changeLanguage("hi")}
+              disabled={languageSaving}
               className={`px-2 py-0.5 rounded-full transition ${lang === "hi" ? "bg-white shadow-sm font-medium" : "text-ink-muted"}`}
             >
               हि
             </button>
           </div>
+          <button onClick={signOut} className="text-[11px] font-semibold text-ink-muted hover:text-ink-primary px-1">
+            Logout
+          </button>
         </div>
       </header>
 

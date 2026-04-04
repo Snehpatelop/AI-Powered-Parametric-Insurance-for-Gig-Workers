@@ -20,7 +20,8 @@ class PartnerActivityLog(Document):
     is_online: bool
     accelerometer_variance: float
     platform_status: Literal["online", "offline", "on_delivery", "idle"]
-    logged_at: datetime = Indexed(default_factory=datetime.utcnow)
+    logged_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Settings:
         name = "partner_activity_logs"
+        indexes = ["logged_at"]

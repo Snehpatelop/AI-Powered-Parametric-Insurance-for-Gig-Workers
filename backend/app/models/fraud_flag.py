@@ -29,9 +29,10 @@ class FraudFlag(Document):
     fraud_score: float = 0.0
     checks_failed: List[str] = Field(default_factory=list)
     status: Literal["pending", "dismissed", "escalated", "confirmed"] = Indexed()
-    flagged_at: datetime = Indexed(default_factory=datetime.utcnow)
+    flagged_at: datetime = Field(default_factory=datetime.utcnow)
     reviewed_by: Optional[str] = None
     reviewer_note: Optional[str] = None
 
     class Settings:
         name = "fraud_flags"
+        indexes = ["flagged_at"]

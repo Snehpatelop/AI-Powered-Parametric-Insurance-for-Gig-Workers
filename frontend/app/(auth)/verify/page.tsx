@@ -4,11 +4,21 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useAnimation } from "framer-motion";
 import { Mail } from "lucide-react";
+import { ApiError, apiPost } from "@/lib/api";
+
+type VerifyOtpResponse = {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  partner_id: string;
+  wallet_balance: number;
+};
 
 export default function VerifyPage() {
   const router = useRouter();
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [success, setSuccess] = useState(false);
   const [countdown, setCountdown] = useState(300); // 5 minutes
   const [loading, setLoading] = useState(false);
@@ -18,6 +28,18 @@ export default function VerifyPage() {
   const email = typeof window !== "undefined"
     ? sessionStorage.getItem("gridguard_email") || "rider@example.com"
     : "rider@example.com";
+
+  const otpSessionId = typeof window !== "undefined"
+    ? sessionStorage.getItem("gridguard_otp_session_id") || ""
+    : "";
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sessionId = sessionStorage.getItem("gridguard_otp_session_id");
+    if (!sessionId) {
+      router.replace("/login");
+    }
+  }, [router]);
 
   // Countdown timer
   useEffect(() => {
@@ -36,6 +58,7 @@ export default function VerifyPage() {
     newOtp[index] = value.slice(-1);
     setOtp(newOtp);
     setError(false);
+    setErrorMessage("");
 
     if (value && index < 5) {
       inputRefs.current[index + 1]?.focus();
@@ -58,19 +81,41 @@ export default function VerifyPage() {
   };
 
   const verifyOtp = async (code: string) => {
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 1000));
+    if (!otpSessionId) {
+      router.replace("/login");
+      return;
+    }
 
-    if (code === "123456") {
+    try {
+      setLoading(true);
+      setError(false);
+      setErrorMessage("");
+
+      const response = await apiPost<VerifyOtpResponse>("/auth/verify-otp", {
+        otp_session_id: otpSessionId,
+        otp_code: code,
+      });
+
+      localStorage.setItem("gridguard_access_token", response.access_token);
+      localStorage.setItem("gridguard_refresh_token", response.refresh_token);
+      localStorage.setItem("gridguard_partner_id", response.partner_id);
+      localStorage.setItem("gridguard_wallet_balance", String(response.wallet_balance));
+
       setSuccess(true);
-      setTimeout(() => router.push("/dashboard"), 800);
-    } else {
+      setTimeout(() => router.push("/dashboard"), 600);
+    } catch (err) {
       setError(true);
-      setLoading(false);
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Verification failed. Please try again.");
+      }
       shakeControls.start({
         x: [0, -10, 10, -10, 10, 0],
         transition: { duration: 0.4 },
       });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -157,10 +202,10 @@ export default function VerifyPage() {
             <motion.button
               animate={{ opacity: [0.5, 1, 0.5] }}
               transition={{ duration: 1.5, repeat: Infinity }}
-              onClick={() => setCountdown(300)}
+              onClick={() => router.push("/login")}
               className="text-sm font-semibold text-amber hover:text-amber-dark transition-colors"
             >
-              Resend OTP
+              Request New OTP
             </motion.button>
           )}
         </div>
@@ -177,9 +222,9 @@ export default function VerifyPage() {
           {loading ? "Verifying..." : "Verify OTP"}
         </button>
 
-        <p className="text-xs text-ink-muted mt-4">
-          Use code <span className="font-mono font-bold">123456</span> for demo
-        </p>
+        {errorMessage && (
+          <p className="text-xs text-red-600 mt-4">{errorMessage}</p>
+        )}
       </motion.div>
     </div>
   );

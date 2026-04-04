@@ -19,7 +19,7 @@ router = APIRouter(prefix="/activity", tags=["activity"])
 async def _log_activity_and_check_zone(
     partner_id: str, h3_cell: str, data: dict
 ):
-    """Background task: insert activity log + check zone dominance."""
+    """Background task: insert activity log + refresh most serviced zone."""
     from app.database import get_database
 
     db = get_database()
@@ -37,7 +37,7 @@ async def _log_activity_and_check_zone(
         "logged_at": datetime.utcnow(),
     })
 
-    # Check zone dominance (80%+ logs in last 7d in new zone)
+    # Refresh most serviced zone from recent activity.
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
     pipeline = [
         {
@@ -53,14 +53,17 @@ async def _log_activity_and_check_zone(
             }
         },
         {"$sort": {"count": -1}},
+        {"$limit": 5},
     ]
 
-    zone_counts = await db["partner_activity_logs"].aggregate(pipeline).to_list(length=10)
+    cursor = await db["partner_activity_logs"].aggregate(pipeline)
+    zone_counts = await cursor.to_list(length=10)
 
     if zone_counts:
         total = sum(z["count"] for z in zone_counts)
         dominant_zone = zone_counts[0]
-        if total > 0 and (dominant_zone["count"] / total) >= 0.80:
+        # Require enough logs, then choose the most serviced zone directly.
+        if total >= 8:
             new_zone = dominant_zone["_id"]
             # Update partner's primary zone if different
             partner = await db["partners"].find_one({"_id": partner_id})

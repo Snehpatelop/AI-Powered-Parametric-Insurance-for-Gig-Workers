@@ -18,7 +18,8 @@ class WalletTransaction(Document):
     reference: str
     description: str
     balance_after: float
-    created_at: datetime = Indexed(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Settings:
         name = "wallet_transactions"
+        indexes = ["created_at"]

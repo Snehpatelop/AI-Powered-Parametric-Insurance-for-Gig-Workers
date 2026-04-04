@@ -280,7 +280,7 @@ export interface Payout {
   partnerId: string;
   partnerName: string;
   zone: string;
-  eventType: "rain" | "heat" | "aqi" | "outage";
+  eventType: "rain" | "heat" | "aqi" | "outage" | "traffic";
   eventName: string;
   amount: number;
   timestamp: string;
@@ -288,6 +288,7 @@ export interface Payout {
   txHash: string;
   city: string;
   duration: string;
+  provider?: string;
   partnerCount?: number;
 }
 
@@ -383,6 +384,7 @@ export const EVENT_ICONS: Record<string, string> = {
   heat: "🌡",
   aqi: "💨",
   outage: "📱",
+  traffic: "🚦",
 };
 
 export const EVENT_COLORS: Record<string, string> = {
@@ -390,6 +392,7 @@ export const EVENT_COLORS: Record<string, string> = {
   heat: "bg-orange-100 text-orange-700",
   aqi: "bg-purple-100 text-purple-700",
   outage: "bg-violet-100 text-violet-700",
+  traffic: "bg-amber-100 text-amber-700",
 };
 
 // Generate chart data
