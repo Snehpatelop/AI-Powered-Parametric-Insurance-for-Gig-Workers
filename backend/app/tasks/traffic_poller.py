@@ -69,6 +69,42 @@ async def _get_congestion_ratio_ors(
     return avg_duration / FREE_FLOW_BASELINE
 
 
+async def _get_local_congestion_ratios_ors(
+    client: httpx.AsyncClient,
+    corridors: list[list[float]],
+    ors_api_key: str,
+) -> list[tuple[float, float, float]]:
+    """Return per-corridor congestion ratios as (lat, lng, ratio)."""
+    response = await client.post(
+        "https://api.openrouteservice.org/v2/matrix/driving-car",
+        json={
+            "locations": corridors,
+            "metrics": ["duration"],
+        },
+        headers={
+            "Authorization": ors_api_key,
+            "Content-Type": "application/json",
+        },
+    )
+
+    data = response.json()
+    durations = data.get("durations", [])
+    if not durations:
+        return []
+
+    local_ratios: list[tuple[float, float, float]] = []
+    for idx, row in enumerate(durations):
+        valid = [duration for duration in row if duration and duration > 0]
+        if not valid or idx >= len(corridors):
+            continue
+        avg_duration = sum(valid) / len(valid)
+        ratio = avg_duration / FREE_FLOW_BASELINE
+        lng, lat = corridors[idx][0], corridors[idx][1]
+        local_ratios.append((lat, lng, ratio))
+
+    return local_ratios
+
+
 async def _get_congestion_ratio_tomtom(
     client: httpx.AsyncClient,
     lat: float,
@@ -134,40 +170,43 @@ async def _poll_traffic():
     async with httpx.AsyncClient(timeout=20.0) as client:
         for city, corridors in CITY_CORRIDORS.items():
             try:
-                congestion_ratio = None
+                local_points: list[tuple[float, float, float]] = []
                 source_api = ""
 
                 if ors_enabled:
                     try:
-                        congestion_ratio = await _get_congestion_ratio_ors(
+                        local_points = await _get_local_congestion_ratios_ors(
                             client,
                             corridors,
                             settings.ORS_API_KEY,
                         )
-                        if congestion_ratio is not None:
+                        if local_points:
                             source_api = "openrouteservice"
                     except Exception as ors_error:
                         print(f"⚠️  ORS traffic poll failed for {city}: {ors_error}")
 
-                if congestion_ratio is None and tomtom_enabled:
-                    try:
-                        lat, lng = corridors[0][1], corridors[0][0]
-                        congestion_ratio = await _get_congestion_ratio_tomtom(
-                            client,
-                            lat,
-                            lng,
-                            settings.TOMTOM_API_KEY,
-                        )
-                        if congestion_ratio is not None:
-                            source_api = "tomtom"
-                    except Exception as tomtom_error:
-                        print(f"⚠️  TomTom traffic poll failed for {city}: {tomtom_error}")
+                if not local_points and tomtom_enabled:
+                    source_api = "tomtom"
+                    for point in corridors:
+                        lng, lat = point[0], point[1]
+                        try:
+                            ratio = await _get_congestion_ratio_tomtom(
+                                client,
+                                lat,
+                                lng,
+                                settings.TOMTOM_API_KEY,
+                            )
+                            if ratio is not None:
+                                local_points.append((lat, lng, ratio))
+                        except Exception as tomtom_error:
+                            print(f"⚠️  TomTom traffic poll failed for {city} ({lat},{lng}): {tomtom_error}")
 
-                if congestion_ratio is None:
+                if not local_points:
                     continue
 
-                if congestion_ratio >= 1.0:
-                    lat, lng = corridors[0][1], corridors[0][0]
+                for lat, lng, congestion_ratio in local_points:
+                    if congestion_ratio < 1.0:
+                        continue
                     h3_cell = h3.latlng_to_cell(lat, lng, 9)
                     await _ingest_traffic_event(
                         client,

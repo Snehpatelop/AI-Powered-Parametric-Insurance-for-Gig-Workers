@@ -4,6 +4,8 @@ Endpoints for workability scores, event ingestion, and management
 """
 
 import json
+import hashlib
+import math
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -180,19 +182,97 @@ def _to_event_dict(event: GridEvent) -> dict:
         "severity": event.severity,
         "raw_value": event.raw_value,
         "source_api": event.source_api,
+        "event_time": event.event_time,
     }
 
 
-def _event_influence_weight(distance: int) -> float:
+def _event_influence_weight(event_type: str, distance: int) -> float:
+    event_key = (event_type or "").strip().lower()
+
     if distance <= 0:
         return 1.0
+
+    # Keep propagation localized so city maps do not look unnaturally uniform.
+    if event_key in {"road_saturation", "traffic", "app_outage"}:
+        if distance == 1:
+            return 0.35
+        return 0.0
+
+    if event_key in {"rainfall", "aqi", "heat"}:
+        if distance == 1:
+            return 0.55
+        if distance == 2:
+            return 0.22
+        return 0.0
+
     if distance == 1:
-        return 0.75
-    if distance == 2:
-        return 0.55
-    if distance == 3:
-        return 0.35
+        return 0.45
     return 0.0
+
+
+def _propagated_severity_floor(event_type: str) -> float:
+    event_key = (event_type or "").strip().lower()
+    if event_key == "road_saturation":
+        return 0.18
+    if event_key == "aqi":
+        return 0.16
+    if event_key == "rainfall":
+        return 0.12
+    if event_key == "heat":
+        return 0.10
+    if event_key == "app_outage":
+        return 0.20
+    return 0.12
+
+
+def _cell_susceptibility_factor(target_cell: str, event_type: str) -> float:
+    """
+    Deterministic micro-zone susceptibility profile.
+    Keeps output stable while avoiding perfectly uniform city rings.
+    """
+    token = f"{event_type}:{target_cell}".encode("utf-8")
+    bucket = int(hashlib.sha1(token).hexdigest()[:8], 16) / float(0xFFFFFFFF)
+
+    event_key = (event_type or "").strip().lower()
+    if event_key == "rainfall":
+        return 0.80 + (0.50 * bucket)
+    if event_key == "road_saturation":
+        return 0.85 + (0.40 * bucket)
+    if event_key == "aqi":
+        return 0.85 + (0.35 * bucket)
+    if event_key == "heat":
+        return 0.90 + (0.30 * bucket)
+    if event_key == "app_outage":
+        return 0.90 + (0.30 * bucket)
+    return 0.85 + (0.35 * bucket)
+
+
+def _directional_influence_factor(source_cell: str, target_cell: str, event_type: str) -> float:
+    """Directional drift factor to avoid perfect circular influence around source cells."""
+    if source_cell == target_cell:
+        return 1.0
+
+    try:
+        src_lat, src_lng = h3_to_latlng(source_cell)
+        tgt_lat, tgt_lng = h3_to_latlng(target_cell)
+    except Exception:
+        return 1.0
+
+    dy = tgt_lat - src_lat
+    dx = tgt_lng - src_lng
+    if abs(dx) < 1e-9 and abs(dy) < 1e-9:
+        return 1.0
+
+    target_angle = math.atan2(dy, dx)
+    token = f"{source_cell}:{event_type}".encode("utf-8")
+    preferred_angle = (
+        (int(hashlib.sha1(token).hexdigest()[:6], 16) / float(0xFFFFFF))
+        * (2.0 * math.pi)
+    ) - math.pi
+    diff = abs((target_angle - preferred_angle + math.pi) % (2.0 * math.pi) - math.pi)
+
+    # Keep asymmetry subtle and deterministic.
+    return 0.75 + (0.30 * max(math.cos(diff), 0.0))
 
 
 def _collapse_events_by_type(events: list[dict]) -> list[dict]:
@@ -233,16 +313,26 @@ def _effective_city_events_for_cell(
         except Exception:
             continue
 
-        weight = _event_influence_weight(distance)
-        if weight <= 0:
-            continue
-
         for event in events:
+            event_type = str(event.get("event_type") or "")
+            weight = _event_influence_weight(event_type, distance)
+            if weight <= 0:
+                continue
+
+            directional = _directional_influence_factor(source_cell, target_cell, event_type)
+            susceptibility = _cell_susceptibility_factor(target_cell, event_type)
+            effective_weight = weight * directional * susceptibility
+
+            weighted_severity = float(event.get("severity", 0.0) or 0.0) * effective_weight
+            if weighted_severity < _propagated_severity_floor(event_type):
+                continue
+
             effective_events.append({
-                "event_type": event.get("event_type"),
-                "severity": float(event.get("severity", 0.0) or 0.0) * weight,
-                "raw_value": float(event.get("raw_value", 0.0) or 0.0) * weight,
+                "event_type": event_type,
+                "severity": weighted_severity,
+                "raw_value": float(event.get("raw_value", 0.0) or 0.0) * effective_weight,
                 "source_api": event.get("source_api"),
+                "event_time": event.get("event_time"),
             })
 
     return _collapse_events_by_type(effective_events)

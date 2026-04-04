@@ -5,16 +5,7 @@ Polls Open-Meteo API every 15 minutes for all Indian cities
 
 import httpx
 from app.tasks.celery_app import app
-
-CITY_COORDS = {
-    "bengaluru": (12.9716, 77.5946),
-    "mumbai": (19.0760, 72.8777),
-    "chennai": (13.0827, 80.2707),
-    "delhi": (28.6139, 77.2090),
-    "hyderabad": (17.3850, 78.4867),
-    "pune": (18.5204, 73.8567),
-    "kolkata": (22.5726, 88.3639),
-}
+from app.utils.city_probes import get_city_probe_points, get_supported_cities
 
 
 @app.task(name="app.tasks.weather_poller.poll_weather_events")
@@ -84,61 +75,66 @@ async def _poll_weather():
         print("⚠️  OPENWEATHER_API_KEY not configured; weather fallback disabled")
 
     async with httpx.AsyncClient(timeout=15.0) as client:
-        for city, (lat, lng) in CITY_COORDS.items():
-            try:
-                try:
-                    precipitation, temperature, source_api = await _fetch_open_meteo_weather(
-                        client,
-                        lat,
-                        lng,
-                    )
-                except Exception as meteo_error:
-                    if not openweather_enabled:
-                        print(f"⚠️  Weather poll failed for {city}: {meteo_error}")
-                        continue
+        for city in get_supported_cities():
+            probe_points = get_city_probe_points(city)
+            if not probe_points:
+                continue
 
+            for lat, lng in probe_points:
+                try:
                     try:
-                        precipitation, temperature, source_api = await _fetch_openweather_weather(
+                        precipitation, temperature, source_api = await _fetch_open_meteo_weather(
                             client,
                             lat,
                             lng,
-                            settings.OPENWEATHER_API_KEY,
                         )
-                    except Exception as fallback_error:
-                        print(
-                            "⚠️  Weather poll failed for "
-                            f"{city}: primary={meteo_error} fallback={fallback_error}"
+                    except Exception as meteo_error:
+                        if not openweather_enabled:
+                            print(f"⚠️  Weather poll failed for {city} ({lat},{lng}): {meteo_error}")
+                            continue
+
+                        try:
+                            precipitation, temperature, source_api = await _fetch_openweather_weather(
+                                client,
+                                lat,
+                                lng,
+                                settings.OPENWEATHER_API_KEY,
+                            )
+                        except Exception as fallback_error:
+                            print(
+                                "⚠️  Weather poll failed for "
+                                f"{city} ({lat},{lng}): primary={meteo_error} fallback={fallback_error}"
+                            )
+                            continue
+
+                    h3_cell = h3.latlng_to_cell(lat, lng, 9)
+
+                    # Ingest rainfall stress (continuous signal from light to severe rain).
+                    rainfall_severity = min(precipitation / 12.0, 1.0)
+                    if precipitation >= 0.2 and rainfall_severity >= 0.02:
+                        await _ingest_event(
+                            h3_cell=h3_cell,
+                            city=city,
+                            event_type="rainfall",
+                            severity=rainfall_severity,
+                            raw_value=precipitation,
+                            source_api=source_api,
                         )
-                        continue
 
-                h3_cell = h3.latlng_to_cell(lat, lng, 9)
+                    # Ingest heat stress continuously from warm to extreme temperatures.
+                    heat_severity = min(max(temperature - 30.0, 0) / 12.0, 1.0)
+                    if temperature >= 30.0 and heat_severity >= 0.05:
+                        await _ingest_event(
+                            h3_cell=h3_cell,
+                            city=city,
+                            event_type="heat",
+                            severity=heat_severity,
+                            raw_value=temperature,
+                            source_api=source_api,
+                        )
 
-                # Ingest rainfall stress (continuous signal from light to severe rain)
-                rainfall_severity = min(precipitation / 12.0, 1.0)
-                if precipitation >= 0.2 and rainfall_severity >= 0.02:
-                    await _ingest_event(
-                        h3_cell=h3_cell,
-                        city=city,
-                        event_type="rainfall",
-                        severity=rainfall_severity,
-                        raw_value=precipitation,
-                        source_api=source_api,
-                    )
-
-                # Ingest heat stress continuously from warm to extreme temperatures.
-                heat_severity = min(max(temperature - 30.0, 0) / 12.0, 1.0)
-                if temperature >= 30.0 and heat_severity >= 0.05:
-                    await _ingest_event(
-                        h3_cell=h3_cell,
-                        city=city,
-                        event_type="heat",
-                        severity=heat_severity,
-                        raw_value=temperature,
-                        source_api=source_api,
-                    )
-
-            except Exception as e:
-                print(f"⚠️  Weather poll failed for {city}: {e}")
+                except Exception as e:
+                    print(f"⚠️  Weather poll failed for {city} ({lat},{lng}): {e}")
 
 
 async def _ingest_event(h3_cell, city, event_type, severity, raw_value, source_api):
