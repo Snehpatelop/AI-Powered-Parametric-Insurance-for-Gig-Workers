@@ -643,14 +643,14 @@ async def get_loss_ratio(
     }
 
     date_filter_payouts: dict = {}
-    date_filter_premiums: dict = {"$ne": None}
+    date_filter_policy_timestamps: dict = {"$ne": None}
     try:
         if date_from:
             date_filter_payouts["$gte"] = datetime.fromisoformat(date_from)
-            date_filter_premiums["$gte"] = datetime.fromisoformat(date_from)
+            date_filter_policy_timestamps["$gte"] = datetime.fromisoformat(date_from)
         if date_to:
             date_filter_payouts["$lte"] = datetime.fromisoformat(date_to)
-            date_filter_premiums["$lte"] = datetime.fromisoformat(date_to)
+            date_filter_policy_timestamps["$lte"] = datetime.fromisoformat(date_to)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -696,11 +696,18 @@ async def get_loss_ratio(
 
     premium_pipeline = [
         {
+            "$addFields": {
+                "premium_timestamp": {
+                    "$ifNull": ["$deducted_at", "$created_at"],
+                }
+            }
+        },
+        {
             "$match": {
                 "status": {"$in": ["active", "expired", "suspended", "cancelled"]},
-                "deducted_at": date_filter_premiums,
+                "premium_timestamp": date_filter_policy_timestamps,
             }
-        }
+        },
     ]
     if city:
         premium_pipeline.extend([
@@ -721,7 +728,7 @@ async def get_loss_ratio(
                 "_id": {
                     "$dateToString": {
                         "format": date_format_map.get(granularity, "%Y-%m-%d"),
-                        "date": "$deducted_at",
+                        "date": "$premium_timestamp",
                     }
                 },
                 "total_premiums": {"$sum": "$premium_amount"},
