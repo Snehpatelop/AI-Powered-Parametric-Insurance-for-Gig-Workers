@@ -22,6 +22,8 @@ from app.schemas.schemas import (
     RegisterResponse,
     VerifyOTPRequest,
     VerifyOTPResponse,
+    RequestLoginOTPRequest,
+    RequestLoginOTPResponse,
     AdminRequestOTPRequest,
     AdminRequestOTPResponse,
     RefreshTokenRequest,
@@ -277,6 +279,50 @@ async def request_admin_otp(req: AdminRequestOTPRequest):
     )
 
 
+@router.post("/request-login-otp", response_model=RequestLoginOTPResponse)
+async def request_login_otp(req: RequestLoginOTPRequest):
+    """Request OTP for an existing rider account without re-registering."""
+    email = req.email.strip().lower()
+    partner = await Partner.find_one(Partner.email == email)
+
+    if partner is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account found for this email. Please register first.",
+        )
+
+    otp = generate_otp()
+    otp_hashed = hash_otp(otp)
+    otp_session = OTPSession(email=email, otp_hash=otp_hashed)
+    await otp_session.insert()
+
+    message, debug_otp = _otp_response_payload("OTP sent to your email", otp)
+
+    if settings.OTP_FALLBACK_IN_RESPONSE:
+        asyncio.create_task(send_otp_email(email, otp, partner.full_name))
+    else:
+        email_sent = await send_otp_email(email, otp, partner.full_name)
+        if not email_sent:
+            try:
+                await otp_session.delete()
+            except Exception:
+                logger.exception("Failed to cleanup rider OTP session after email delivery failure")
+
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Unable to deliver OTP right now. Please try again shortly.",
+            )
+
+    return RequestLoginOTPResponse(
+        otp_session_id=otp_session.id,
+        partner_id=partner.id,
+        full_name=partner.full_name,
+        city=partner.city,
+        message=message,
+        debug_otp=debug_otp,
+    )
+
+
 @router.post("/admin/verify-otp", response_model=VerifyOTPResponse)
 async def verify_admin_otp(req: VerifyOTPRequest):
     """Complete admin sign-in by verifying OTP and issuing auth tokens."""
@@ -392,13 +438,24 @@ async def verify_otp_route(req: VerifyOTPRequest):
             detail="Partner not found for this email",
         )
 
-    # Set H3 zone from city centroid
-    centroid = CITY_CENTROIDS.get(partner.city)
-    if centroid:
-        partner.primary_zone_h3 = h3.latlng_to_cell(centroid[0], centroid[1], 9)
+    is_first_activation = not partner.is_active and partner.onboarded_at is None
 
-    partner.is_active = True
-    partner.onboarded_at = datetime.utcnow()
+    if not is_first_activation and not partner.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive. Contact support for assistance.",
+        )
+
+    # Ensure city-based primary zone exists.
+    if not partner.primary_zone_h3:
+        centroid = CITY_CENTROIDS.get(partner.city)
+        if centroid:
+            partner.primary_zone_h3 = h3.latlng_to_cell(centroid[0], centroid[1], 9)
+
+    if is_first_activation:
+        partner.is_active = True
+        partner.onboarded_at = datetime.utcnow()
+
     partner.updated_at = datetime.utcnow()
     await partner.save()
 
@@ -442,28 +499,29 @@ async def verify_otp_route(req: VerifyOTPRequest):
             status="active",
         ).insert()
 
-    # Log signup bonus in wallet
-    wallet_tx = WalletTransaction(
-        partner_id=partner.id,
-        type="credit",
-        amount=100.0,
-        reference="SIGNUP-BONUS",
-        description="Welcome signup bonus",
-        balance_after=100.0,
-    )
-    await wallet_tx.insert()
+    if is_first_activation:
+        # Log signup bonus only once during first activation.
+        wallet_tx = WalletTransaction(
+            partner_id=partner.id,
+            type="credit",
+            amount=100.0,
+            reference="SIGNUP-BONUS",
+            description="Welcome signup bonus",
+            balance_after=100.0,
+        )
+        await wallet_tx.insert()
 
-    # Publish to admin feed
-    try:
-        await manager.publish_to_redis("ws:admin:feed", {
-            "type": "new_partner_onboarded",
-            "partner_id": partner.id,
-            "full_name": partner.full_name,
-            "city": partner.city,
-            "timestamp": datetime.utcnow().isoformat(),
-        })
-    except Exception:
-        pass  # Non-critical
+        # Publish onboarding event once.
+        try:
+            await manager.publish_to_redis("ws:admin:feed", {
+                "type": "new_partner_onboarded",
+                "partner_id": partner.id,
+                "full_name": partner.full_name,
+                "city": partner.city,
+                "timestamp": datetime.utcnow().isoformat(),
+            })
+        except Exception:
+            pass  # Non-critical
 
     # Generate tokens
     access_token = create_access_token({"sub": partner.id})

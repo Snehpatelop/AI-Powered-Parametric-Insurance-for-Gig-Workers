@@ -34,6 +34,15 @@ type RegisterResponse = {
   debug_otp?: string | null;
 };
 
+type RequestLoginOtpResponse = {
+  otp_session_id: string;
+  partner_id: string;
+  full_name: string;
+  city: string;
+  message: string;
+  debug_otp?: string | null;
+};
+
 // Particle component
 function FloatingParticles() {
   return (
@@ -102,6 +111,7 @@ export default function LoginPage() {
 
       sessionStorage.setItem("gridguard_email", data.email.trim().toLowerCase());
       sessionStorage.setItem("gridguard_name", data.fullName.trim());
+      sessionStorage.setItem("gridguard_city", data.city.trim());
       sessionStorage.setItem("gridguard_otp_session_id", response.otp_session_id);
       sessionStorage.setItem("gridguard_partner_id", response.partner_id);
       if (response.debug_otp) {
@@ -115,6 +125,49 @@ export default function LoginPage() {
         setSubmitError(error.message);
       } else {
         setSubmitError("Unable to register right now. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestExistingUserOtp = async () => {
+    const emailInput = (watch("email") || "").trim().toLowerCase();
+    const validEmail = z.string().email().safeParse(emailInput);
+
+    if (!validEmail.success) {
+      setSubmitError("Enter your registered email to sign in.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setSubmitError("");
+
+      const response = await apiPost<RequestLoginOtpResponse>("/auth/request-login-otp", {
+        email: emailInput,
+      });
+
+      const cityLabel = response.city ? `${response.city.charAt(0).toUpperCase()}${response.city.slice(1)}` : "";
+      sessionStorage.setItem("gridguard_email", emailInput);
+      sessionStorage.setItem("gridguard_name", response.full_name || "Rider");
+      if (cityLabel) {
+        sessionStorage.setItem("gridguard_city", cityLabel);
+      }
+      sessionStorage.setItem("gridguard_otp_session_id", response.otp_session_id);
+      sessionStorage.setItem("gridguard_partner_id", response.partner_id);
+      if (response.debug_otp) {
+        sessionStorage.setItem("gridguard_debug_otp", response.debug_otp);
+      } else {
+        sessionStorage.removeItem("gridguard_debug_otp");
+      }
+
+      router.push("/verify");
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError("Unable to send OTP right now. Please try again.");
       }
     } finally {
       setLoading(false);
@@ -300,6 +353,15 @@ export default function LoginPage() {
           {submitError && (
             <p className="text-sm text-red-600 text-center">{submitError}</p>
           )}
+
+          <button
+            type="button"
+            onClick={requestExistingUserOtp}
+            disabled={loading}
+            className="w-full h-11 rounded-full border border-navy/25 text-navy font-semibold text-sm hover:bg-navy/5 disabled:opacity-60"
+          >
+            Existing user? Sign in with OTP
+          </button>
 
           <p className="text-xs text-center text-ink-muted pt-1">
             Admin / Ops user? Use the separate

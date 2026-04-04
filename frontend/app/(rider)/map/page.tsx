@@ -9,7 +9,7 @@ import { MapPin, ChevronDown, Shield, AlertTriangle, PlayCircle, PauseCircle } f
 import { CITIES } from "@/lib/mock-data";
 import ZoneHexBadge from "@/components/gridguard/ZoneHexBadge";
 import { ApiError, apiGet } from "@/lib/api";
-import { toEventLabel, zoneFromH3 } from "@/lib/gridguard";
+import { getAccessToken, toEventLabel, zoneFromH3 } from "@/lib/gridguard";
 
 const LeafletWorkabilityMap = dynamic(
   () => import("@/components/gridguard/LeafletWorkabilityMap"),
@@ -68,6 +68,12 @@ type CityWorkabilityResponse = {
   }>;
 };
 
+type AuthMeResponse = {
+  partner: {
+    city: string;
+  };
+};
+
 const CITY_CENTROIDS: Record<string, [number, number]> = {
   Bengaluru: [12.9716, 77.5946],
   Mumbai: [19.076, 72.8777],
@@ -116,6 +122,53 @@ export default function MapPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [citySummary, setCitySummary] = useState<CityWorkabilityResponse["summary"] | null>(null);
+
+  useEffect(() => {
+    const normalizeCity = (rawCity?: string | null): string | null => {
+      if (!rawCity) {
+        return null;
+      }
+      const trimmed = rawCity.trim();
+      if (!trimmed) {
+        return null;
+      }
+      const label = `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1).toLowerCase()}`;
+      return CITIES.includes(label as typeof CITIES[number]) ? label : null;
+    };
+
+    const storedCity = normalizeCity(
+      typeof window !== "undefined" ? sessionStorage.getItem("gridguard_city") : null,
+    );
+    if (storedCity) {
+      setSelectedCity(storedCity);
+    }
+
+    const token = getAccessToken();
+    if (!token) {
+      return;
+    }
+
+    let active = true;
+    const loadProfileCity = async () => {
+      try {
+        const me = await apiGet<AuthMeResponse>("/auth/me", token);
+        const profileCity = normalizeCity(me.partner.city);
+        if (!active || !profileCity) {
+          return;
+        }
+
+        setSelectedCity(profileCity);
+        sessionStorage.setItem("gridguard_city", profileCity);
+      } catch {
+        // Leave city as current selection if profile lookup fails.
+      }
+    };
+
+    loadProfileCity();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const hotspots = useMemo(
     () => cells

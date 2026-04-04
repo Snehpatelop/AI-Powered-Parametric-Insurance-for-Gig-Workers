@@ -47,6 +47,19 @@ class AdminRequestOTPResponse(BaseModel):
     debug_otp: Optional[str] = None
 
 
+class RequestLoginOTPRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+
+class RequestLoginOTPResponse(BaseModel):
+    otp_session_id: str
+    partner_id: str
+    full_name: str
+    city: str
+    message: str = "OTP sent to your email"
+    debug_otp: Optional[str] = None
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
