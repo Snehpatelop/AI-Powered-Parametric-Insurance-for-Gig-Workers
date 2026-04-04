@@ -10,7 +10,7 @@
 <br/>
 
 [![Backend](https://img.shields.io/badge/Backend-Fully%20Built-00C48C?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Frontend](https://img.shields.io/badge/Frontend-In%20Progress-FF6B35?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Frontend](https://img.shields.io/badge/Frontend-Deployed-00C48C?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![ML Engine](https://img.shields.io/badge/ML%20Engine-Live-00C48C?style=for-the-badge&logo=python&logoColor=white)](#)
 [![Track](https://img.shields.io/badge/Track-InsurTech%20%2F%20FinTech-5C6BC0?style=for-the-badge)](#)
 [![Hackathon](https://img.shields.io/badge/Hackathon-2025-FF6B35?style=for-the-badge)](#)
@@ -40,8 +40,49 @@ He doesn't call a hotline. He doesn't upload photos of flooded roads.<br/><br/>
 | [⚡ How It Works](#-how-it-works) | [📡 API Modules](#-api-modules) |
 | [🏗️ Build Status](#%EF%B8%8F-build-status) | [🚀 Getting Started](#-getting-started) |
 | [🏛️ System Architecture](#%EF%B8%8F-system-architecture) | [🔐 Environment Variables](#-environment-variables) |
-| [📁 Project Structure](#-project-structure) | [🌍 Deployment](#-deployment) |
-| [🆚 Why GridGuard Wins](#-why-gridguard-wins) | [🔮 Roadmap](#-roadmap) |
+| [📁 Project Structure](#-project-structure) | [🔗 Live Links](#-live-links-vercel--railway) |
+| [🌍 Deployment](#-deployment) | [🆚 Why GridGuard Wins](#-why-gridguard-wins) |
+| [🔮 Roadmap](#-roadmap) |  |
+
+---
+
+## 🔗 Live Links (Vercel + Railway)
+
+### Frontend (Vercel)
+
+Base URL: https://frontend-seven-umber-66.vercel.app
+
+| Experience | URL |
+|---|---|
+| Rider login | https://frontend-seven-umber-66.vercel.app/login |
+| Rider OTP verify | https://frontend-seven-umber-66.vercel.app/verify |
+| Rider dashboard | https://frontend-seven-umber-66.vercel.app/dashboard |
+| Rider map | https://frontend-seven-umber-66.vercel.app/map |
+| Rider history | https://frontend-seven-umber-66.vercel.app/history |
+| Rider profile | https://frontend-seven-umber-66.vercel.app/profile |
+| Admin gateway | https://frontend-seven-umber-66.vercel.app/admin |
+| Admin login | https://frontend-seven-umber-66.vercel.app/admin/login |
+| Admin overview | https://frontend-seven-umber-66.vercel.app/overview |
+| Admin live map | https://frontend-seven-umber-66.vercel.app/admin-live-map |
+| Admin partners | https://frontend-seven-umber-66.vercel.app/partners |
+| Admin payouts | https://frontend-seven-umber-66.vercel.app/payouts |
+| Admin fraud console | https://frontend-seven-umber-66.vercel.app/fraud |
+| Admin analytics | https://frontend-seven-umber-66.vercel.app/analytics |
+| Admin support | https://frontend-seven-umber-66.vercel.app/support |
+| Admin finance | https://frontend-seven-umber-66.vercel.app/finance |
+| Admin audit | https://frontend-seven-umber-66.vercel.app/audit |
+
+### Backend (Railway)
+
+Base URL: https://gridguard-api-production.up.railway.app
+
+| Endpoint | URL |
+|---|---|
+| API base | https://gridguard-api-production.up.railway.app |
+| Health check | https://gridguard-api-production.up.railway.app/health |
+| Swagger docs | https://gridguard-api-production.up.railway.app/docs |
+| ReDoc | https://gridguard-api-production.up.railway.app/redoc |
+| OpenAPI schema | https://gridguard-api-production.up.railway.app/openapi.json |
 
 ---
 
@@ -153,11 +194,11 @@ Every rider with an active policy in the affected zone gets credited automatical
 
 ## 🏗️ Build Status
 
-> **Backend is fully built and production-ready. Frontend is actively in development.**
+> **Backend and frontend are both live in production (Railway + Vercel).**
 
-**Overall project completion: ~65%**
+**Overall project completion: ~90%**
 
-`█████████████░░░░░░░░` Backend ✅ complete → Frontend in progress
+`██████████████████░░` Backend ✅ complete → Frontend ✅ deployed
 
 | Module | Status | Detail |
 |---|---|---|
@@ -169,8 +210,8 @@ Every rider with an active policy in the affected zone gets credited automatical
 | ⏱️ Celery Workers | ✅ **Built** | 8 background tasks · beat scheduler · 15-min polling cycle |
 | 📡 WebSocket Layer | ✅ **Built** | 3 persistent channels · Redis pub/sub broadcast · reconnect logic |
 | 💳 Mock Wallet Engine | ✅ **Built** | Razorpay-compatible API shape · drop-in UPI replacement |
-| 📱 Rider App (Next.js) | 🔄 **In Progress** | Dashboard · live hex map · payout history · wallet |
-| 🖥️ Admin Dashboard (Next.js) | 🔄 **In Progress** | KPI overview · fraud console · loss ratio charts · partner table |
+| 📱 Rider App (Next.js) | ✅ **Deployed** | Dashboard · live hex map · payout history · wallet |
+| 🖥️ Admin Dashboard (Next.js) | ✅ **Deployed** | KPI overview · fraud console · loss ratio charts · partner table |
 | 💰 Live Razorpay UPI | 🔲 Planned | Post-hackathon — mock wallet is already drop-in ready |
 | 📋 IRDAI Compliance Docs | 🔲 Planned | Near-term milestone |
 | 🛵 Real Rider Pilot | 🔲 Planned | 500 riders in Bengaluru |
@@ -401,7 +442,7 @@ Every H3 hex zone is scored continuously, cached in Redis (15-min TTL), and upda
 | Monitoring | **Sentry SDK** | Error tracking |
 | Deploy | **Railway** | Free tier + Redis marketplace |
 
-### Frontend — 🔄 In Progress
+### Frontend — ✅ Deployed
 
 | Layer | Technology | Notes |
 |---|---|---|
@@ -413,7 +454,7 @@ Every H3 hex zone is scored continuously, cached in Redis (15-min TTL), and upda
 | Animation | **Framer Motion 11** | Page transitions, micro-interactions |
 | Tables | **TanStack Table v8** | Admin partner management |
 | Forms | **React Hook Form + Zod** | Validated onboarding forms |
-| Deploy | **Vercel** | Planned post-frontend completion |
+| Deploy | **Vercel** | Production live |
 
 ### External APIs — 100% Free
 
@@ -428,7 +469,7 @@ Every H3 hex zone is scored continuously, cached in Redis (15-min TTL), and upda
 
 ## 📡 API Modules
 
-Full Swagger documentation available at `http://localhost:8000/docs` when running locally.
+Swagger documentation is available locally at `http://localhost:8000/docs` and in production at `https://gridguard-api-production.up.railway.app/docs`.
 
 | Module | Endpoints | Purpose |
 |---|---|---|
@@ -461,8 +502,8 @@ MongoDB Atlas: sign up free at [mongodb.com](https://mongodb.com) → create a f
 ### Step 1 — Clone
 
 ```bash
-git clone https://github.com/yourusername/gridguard-ai.git
-cd gridguard-ai/v1
+git clone https://github.com/VedantSinngh/AI-Powered-Parametric-Insurance-for-Gig-Workers.git
+cd AI-Powered-Parametric-Insurance-for-Gig-Workers
 ```
 
 ### Step 2 — Backend setup ✅ Fully working
@@ -478,7 +519,7 @@ uvicorn app.main:app --reload --port 8000
 # Swagger docs live at http://localhost:8000/docs
 ```
 
-### Step 3 — Frontend setup 🔄 In progress
+### Step 3 — Frontend setup
 
 ```bash
 cd ../frontend
@@ -593,7 +634,7 @@ NEXT_PUBLIC_APP_ENV=development
 ## 📁 Project Structure
 
 ```
-v1/
+AI-Powered-Parametric-Insurance-for-Gig-Workers/
 ├── backend/                           ✅ fully built
 │   ├── app/
 │   │   ├── main.py                    # FastAPI app + WebSocket routes
@@ -658,18 +699,23 @@ v1/
 │   ├── requirements.txt
 │   └── .env.example
 │
-└── frontend/                          🔄 in progress
+└── frontend/                          ✅ deployed on Vercel
    ├── app/
-   │   ├── (auth)/login/              # Login + OTP verification
+   │   ├── (auth)/login/              # Rider onboarding + existing-user OTP
+   │   ├── (auth)/verify/             # OTP verification
    │   ├── (rider)/dashboard/         # Live workability + wallet
    │   ├── (rider)/map/               # Live H3 hex zone map
    │   ├── (rider)/history/           # Payout history
    │   ├── (rider)/profile/           # Policy + settings
+   │   ├── (admin)/admin-live-map/    # Live operations map
    │   ├── (admin)/overview/          # KPI dashboard + live map
    │   ├── (admin)/partners/          # Partner management table
    │   ├── (admin)/fraud/             # Fraud alert console
    │   ├── (admin)/payouts/           # Payout audit trail
-   │   └── (admin)/analytics/         # Loss ratio charts
+   │   ├── (admin)/analytics/         # Loss ratio charts
+   │   ├── (admin)/support/           # Support operations panel
+   │   ├── (admin)/finance/           # Finance console
+   │   └── (admin)/audit/             # Audit trail
    ├── components/gridguard/
    │   ├── WorkabilityGauge.tsx
    │   ├── ZoneHexBadge.tsx
@@ -679,18 +725,14 @@ v1/
    │   ├── FraudAlertRow.tsx
    │   ├── ConnectionStatus.tsx
    │   └── MockWalletBadge.tsx
-   ├── hooks/                         # React Query + WebSocket hooks
-   ├── store/
-   │   ├── authStore.ts
-   │   ├── mapStore.ts
-   │   └── realtimeStore.ts
    ├── lib/
-   │   ├── api.ts                     # Axios instance + interceptors
-   │   ├── websocket.ts               # WS client + reconnect logic
-   │   └── utils.ts                   # ₹ formatter + helpers
-   ├── types/index.ts
+   │   ├── api.ts                     # API client and auth helpers
+   │   ├── gridguard.ts               # Session/token utility helpers
+   │   ├── city-risk.ts               # City risk calculations
+   │   ├── mock-data.ts               # Local mock fallback data
+   │   └── utils.ts                   # Shared utility functions
    ├── tailwind.config.ts
-   ├── vercel.json
+   ├── package.json
    └── .env.local.example
 ```
 
@@ -698,24 +740,28 @@ v1/
 
 ## 🌍 Deployment
 
-### Frontend → Vercel
+### Current Production Setup
 
-```bash
-# 1. Push to GitHub
-# 2. Connect repo at vercel.com
-# 3. Set all env vars from frontend/.env.local in Vercel dashboard
-# 4. Every push to main auto-deploys
-```
+| Layer | Platform | Live URL |
+|---|---|---|
+| Frontend (rider + admin) | Vercel | https://frontend-seven-umber-66.vercel.app |
+| Backend API | Railway | https://gridguard-api-production.up.railway.app |
 
-### Backend → Railway
+### Vercel (Frontend)
 
-```bash
-# 1. Connect repo at railway.app
-# 2. Create 3 services from backend/: gridguard-api, gridguard-worker, gridguard-beat
-# 3. Keep railway.json start command (bash ./scripts/railway_start.sh)
-# 4. Set SERVICE_ROLE per service: api | worker | beat
-# 5. Set core env vars (Mongo, Redis, JWT, internal API key/base URL)
-```
+1. Connect the repository on Vercel.
+2. Configure frontend env vars from `frontend/.env.local.example`.
+3. Set `NEXT_PUBLIC_API_URL=https://gridguard-api-production.up.railway.app`.
+4. Set `NEXT_PUBLIC_WS_URL=wss://gridguard-api-production.up.railway.app`.
+5. Deploy from `main`.
+
+### Railway (Backend)
+
+1. Create three services from `backend/`: `gridguard-api`, `gridguard-worker`, `gridguard-beat`.
+2. Keep the start command from `backend/railway.json` (`bash ./scripts/railway_start.sh`).
+3. Set `SERVICE_ROLE` per service: `api`, `worker`, `beat`.
+4. Use shared production env vars across all services (Mongo, Redis, JWT, INTERNAL_API_BASE_URL, API keys).
+5. For `gridguard-api`, ensure CORS includes the Vercel domain.
 
 ---
 
@@ -751,8 +797,8 @@ gantt
    section Phase 2 · Core Platform
    FastAPI event automation      :done, p2a, 2025-03-08, 7d
    UPI sandbox payout flow       :done, p2b, 2025-03-08, 7d
-   React Native rider UI         :active, p2c, 2025-03-10, 5d
-   Policy management dashboard   :active, p2d, 2025-03-12, 3d
+   Next.js rider + admin UI      :done, p2c, 2025-03-10, 5d
+   Policy management dashboard   :done, p2d, 2025-03-12, 3d
 
    section Phase 3 · Intelligence Layer
    FraudEye sentinel layer       :p3a, 2025-03-15, 4d
@@ -763,7 +809,7 @@ gantt
 
 ### Near-Term (3 months)
 - [ ] Live Razorpay UPI replacing mock wallet — interface is already drop-in ready
-- [ ] Complete Next.js rider app and admin dashboard
+- [x] Complete Next.js rider app and admin dashboard
 - [ ] SMS fallback via Twilio for low-internet areas
 - [ ] IRDAI regulatory compliance documentation
 - [ ] Pilot with 500 real riders in Bengaluru

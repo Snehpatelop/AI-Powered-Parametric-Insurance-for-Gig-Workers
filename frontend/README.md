@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GridGuard Frontend (Next.js)
 
-## Getting Started
+This app serves both rider and admin experiences for GridGuard.
 
-First, run the development server:
+## Production Links
+
+Frontend base URL:
+- https://frontend-seven-umber-66.vercel.app
+
+Rider routes:
+- https://frontend-seven-umber-66.vercel.app/login
+- https://frontend-seven-umber-66.vercel.app/verify
+- https://frontend-seven-umber-66.vercel.app/dashboard
+- https://frontend-seven-umber-66.vercel.app/map
+- https://frontend-seven-umber-66.vercel.app/history
+- https://frontend-seven-umber-66.vercel.app/profile
+
+Admin routes:
+- https://frontend-seven-umber-66.vercel.app/admin
+- https://frontend-seven-umber-66.vercel.app/admin/login
+- https://frontend-seven-umber-66.vercel.app/overview
+- https://frontend-seven-umber-66.vercel.app/admin-live-map
+- https://frontend-seven-umber-66.vercel.app/partners
+- https://frontend-seven-umber-66.vercel.app/payouts
+- https://frontend-seven-umber-66.vercel.app/fraud
+- https://frontend-seven-umber-66.vercel.app/analytics
+- https://frontend-seven-umber-66.vercel.app/support
+- https://frontend-seven-umber-66.vercel.app/finance
+- https://frontend-seven-umber-66.vercel.app/audit
+
+Backend API (production):
+- https://gridguard-api-production.up.railway.app
+
+## Local Development
+
+Install dependencies and run:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Local URL:
+- http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create `frontend/.env.local` using `frontend/.env.local.example`.
 
-## Learn More
+Required values:
 
-To learn more about Next.js, take a look at the following resources:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_WS_URL=ws://localhost:8000
+NEXT_PUBLIC_APP_ENV=development
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+For Vercel production:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```env
+NEXT_PUBLIC_API_URL=https://gridguard-api-production.up.railway.app
+NEXT_PUBLIC_WS_URL=wss://gridguard-api-production.up.railway.app
+NEXT_PUBLIC_APP_ENV=production
+```
