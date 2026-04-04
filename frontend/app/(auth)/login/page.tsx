@@ -31,6 +31,7 @@ type RegisterResponse = {
   partner_id: string;
   otp_session_id: string;
   message: string;
+  debug_otp?: string | null;
 };
 
 // Particle component
@@ -103,6 +104,11 @@ export default function LoginPage() {
       sessionStorage.setItem("gridguard_name", data.fullName.trim());
       sessionStorage.setItem("gridguard_otp_session_id", response.otp_session_id);
       sessionStorage.setItem("gridguard_partner_id", response.partner_id);
+      if (response.debug_otp) {
+        sessionStorage.setItem("gridguard_debug_otp", response.debug_otp);
+      } else {
+        sessionStorage.removeItem("gridguard_debug_otp");
+      }
       router.push("/verify");
     } catch (error) {
       if (error instanceof ApiError) {

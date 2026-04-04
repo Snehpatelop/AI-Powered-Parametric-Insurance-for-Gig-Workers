@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "GridGuard AI <noreply@gridguard.ai>"
+    OTP_EMAIL_TIMEOUT_SECONDS: float = 8.0
+    OTP_FALLBACK_IN_RESPONSE: bool = False
 
     # Firebase FCM
     FIREBASE_SERVER_KEY: str = ""

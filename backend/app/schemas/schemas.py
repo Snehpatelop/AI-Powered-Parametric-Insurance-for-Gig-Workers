@@ -21,6 +21,7 @@ class RegisterResponse(BaseModel):
     partner_id: str
     otp_session_id: str
     message: str = "OTP sent to your email"
+    debug_otp: Optional[str] = None
 
 
 class VerifyOTPRequest(BaseModel):
@@ -43,6 +44,7 @@ class AdminRequestOTPRequest(BaseModel):
 class AdminRequestOTPResponse(BaseModel):
     otp_session_id: str
     message: str = "OTP sent to admin email"
+    debug_otp: Optional[str] = None
 
 
 class RefreshTokenRequest(BaseModel):

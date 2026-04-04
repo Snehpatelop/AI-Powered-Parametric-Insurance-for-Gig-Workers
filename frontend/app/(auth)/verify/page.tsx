@@ -33,6 +33,10 @@ export default function VerifyPage() {
     ? sessionStorage.getItem("gridguard_otp_session_id") || ""
     : "";
 
+  const fallbackOtp = typeof window !== "undefined"
+    ? sessionStorage.getItem("gridguard_debug_otp") || ""
+    : "";
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const sessionId = sessionStorage.getItem("gridguard_otp_session_id");
@@ -100,6 +104,7 @@ export default function VerifyPage() {
       localStorage.setItem("gridguard_refresh_token", response.refresh_token);
       localStorage.setItem("gridguard_partner_id", response.partner_id);
       localStorage.setItem("gridguard_wallet_balance", String(response.wallet_balance));
+      sessionStorage.removeItem("gridguard_debug_otp");
 
       setSuccess(true);
       setTimeout(() => router.push("/dashboard"), 600);
@@ -122,6 +127,15 @@ export default function VerifyPage() {
   const handleVerify = () => {
     const code = otp.join("");
     if (code.length === 6) verifyOtp(code);
+  };
+
+  const applyFallbackOtp = () => {
+    if (fallbackOtp.length !== 6) return;
+    const nextOtp = fallbackOtp.split("");
+    setOtp(nextOtp);
+    setError(false);
+    setErrorMessage("");
+    inputRefs.current[5]?.focus();
   };
 
   // SVG countdown ring
@@ -152,6 +166,26 @@ export default function VerifyPage() {
         <p className="text-sm text-ink-muted mb-8">
           We sent a 6-digit code to <span className="font-medium text-ink-primary">{email}</span>
         </p>
+
+        {fallbackOtp ? (
+          <div className="mb-6 rounded-xl border border-amber/40 bg-amber/10 p-3 text-left">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-amber-dark">
+              Temporary Fallback OTP
+            </p>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="font-mono text-lg font-bold tracking-[0.22em] text-amber-dark">
+                {fallbackOtp}
+              </p>
+              <button
+                type="button"
+                onClick={applyFallbackOtp}
+                className="h-8 rounded-md border border-amber/40 px-3 text-xs font-semibold text-amber-dark hover:bg-amber/20"
+              >
+                Fill code
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* OTP boxes */}
         <motion.div animate={shakeControls} className="flex gap-3 justify-center mb-8">

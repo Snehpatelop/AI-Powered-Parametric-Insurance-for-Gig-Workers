@@ -4,7 +4,9 @@ POST /auth/register, POST /auth/verify-otp,
 POST /auth/refresh, GET /auth/me
 """
 
+import asyncio
 from datetime import datetime, timedelta
+import logging
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Depends, status
@@ -37,6 +39,7 @@ from app.models.payout import Payout
 from app.models.grid_event import GridEvent
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 # City centroids for H3 cell assignment
 CITY_CENTROIDS = {
@@ -56,6 +59,15 @@ def get_admin_emails() -> set[str]:
         for email in settings.ADMIN_EMAILS.split(",")
         if email.strip()
     }
+
+
+def _otp_response_payload(default_message: str, otp: str) -> tuple[str, str | None]:
+    if settings.OTP_FALLBACK_IN_RESPONSE:
+        return (
+            "OTP generated. Use the fallback code shown in the app if email delivery is delayed.",
+            otp,
+        )
+    return default_message, None
 
 
 async def _refresh_primary_zone_from_activity(partner: Partner) -> Partner:
@@ -162,12 +174,33 @@ async def register(req: RegisterRequest):
     )
     await partner.insert()
 
-    # Send OTP email (non-blocking — log failure but don't block response)
-    await send_otp_email(req.email, otp, req.full_name)
+    message, debug_otp = _otp_response_payload("OTP sent to your email", otp)
+
+    if settings.OTP_FALLBACK_IN_RESPONSE:
+        asyncio.create_task(send_otp_email(req.email, otp, req.full_name))
+    else:
+        email_sent = await send_otp_email(req.email, otp, req.full_name)
+        if not email_sent:
+            # Keep register atomic when email delivery is mandatory.
+            try:
+                await otp_session.delete()
+            except Exception:
+                logger.exception("Failed to cleanup OTP session after email delivery failure")
+            try:
+                await partner.delete()
+            except Exception:
+                logger.exception("Failed to cleanup partner after email delivery failure")
+
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Unable to deliver OTP right now. Please try again shortly.",
+            )
 
     return RegisterResponse(
         partner_id=partner.id,
         otp_session_id=otp_session.id,
+        message=message,
+        debug_otp=debug_otp,
     )
 
 
@@ -184,6 +217,8 @@ async def request_admin_otp(req: AdminRequestOTPRequest):
         )
 
     partner = await Partner.find_one(Partner.email == email)
+    created_admin_partner = False
+
     if partner is None:
         partner = Partner(
             device_id=f"DEV-ADMIN-{uuid4().hex[:8].upper()}",
@@ -196,6 +231,7 @@ async def request_admin_otp(req: AdminRequestOTPRequest):
             mock_wallet_balance=100.0,
         )
         await partner.insert()
+        created_admin_partner = True
     elif not partner.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -211,9 +247,34 @@ async def request_admin_otp(req: AdminRequestOTPRequest):
     )
     await otp_session.insert()
 
-    await send_otp_email(email, otp, partner.full_name)
+    message, debug_otp = _otp_response_payload("OTP sent to admin email", otp)
 
-    return AdminRequestOTPResponse(otp_session_id=otp_session.id)
+    if settings.OTP_FALLBACK_IN_RESPONSE:
+        asyncio.create_task(send_otp_email(email, otp, partner.full_name))
+    else:
+        email_sent = await send_otp_email(email, otp, partner.full_name)
+        if not email_sent:
+            try:
+                await otp_session.delete()
+            except Exception:
+                logger.exception("Failed to cleanup admin OTP session after email delivery failure")
+
+            if created_admin_partner:
+                try:
+                    await partner.delete()
+                except Exception:
+                    logger.exception("Failed to cleanup temporary admin partner after email delivery failure")
+
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Unable to deliver OTP right now. Please try again shortly.",
+            )
+
+    return AdminRequestOTPResponse(
+        otp_session_id=otp_session.id,
+        message=message,
+        debug_otp=debug_otp,
+    )
 
 
 @router.post("/admin/verify-otp", response_model=VerifyOTPResponse)

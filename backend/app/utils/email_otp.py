@@ -115,6 +115,7 @@ async def _send_email_with_fallback(msg: MIMEMultipart):
     """Send email with STARTTLS, then fall back to plain SMTP if unsupported."""
     username = settings.SMTP_USER or None
     password = settings.SMTP_PASSWORD or None
+    timeout = settings.OTP_EMAIL_TIMEOUT_SECONDS
 
     try:
         await aiosmtplib.send(
@@ -124,6 +125,7 @@ async def _send_email_with_fallback(msg: MIMEMultipart):
             username=username,
             password=password,
             start_tls=True,
+            timeout=timeout,
         )
         return True
     except Exception as first_error:
@@ -137,6 +139,7 @@ async def _send_email_with_fallback(msg: MIMEMultipart):
             username=username,
             password=password,
             start_tls=False,
+            timeout=timeout,
         )
         return True
 
