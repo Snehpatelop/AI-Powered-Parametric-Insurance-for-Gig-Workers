@@ -10,7 +10,6 @@ import MockWalletBadge from "@/components/gridguard/MockWalletBadge";
 import PayoutCard from "@/components/gridguard/PayoutCard";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import type { Payout } from "@/lib/mock-data";
-import { weeklyForecast } from "@/lib/mock-data";
 import {
   formatDurationHours,
   formatIsoToUi,
@@ -87,6 +86,8 @@ type PricingWeekPlan = {
   risk_tier: "low" | "medium" | "high" | "critical";
   status: string;
   source: string;
+  engine?: string;
+  model_version?: string | null;
   note?: string;
 };
 
@@ -131,6 +132,31 @@ function fallbackRiskCode(score: number): string {
   if (score >= 0.4) return "R2";
   if (score >= 0.2) return "R3";
   return "R4";
+}
+
+function premiumAmountFromRisk(score: number): number {
+  if (score < 0.2) return 12;
+  if (score < 0.4) return 18;
+  if (score < 0.6) return 24;
+  if (score < 0.8) return 36;
+  return 48;
+}
+
+function pricingSourceLabel(source?: string): string {
+  if (!source) return "Unknown";
+  if (source === "policy") return "Policy";
+  if (source === "prediction") return "Prediction Cache";
+  if (source === "live_estimate") return "Live Estimate";
+  return source.replace(/_/g, " ");
+}
+
+function pricingEngineLabel(engine?: string): string {
+  if (!engine) return "N/A";
+  if (engine === "xgboost") return "XGBoost";
+  if (engine === "rule_fallback") return "Rule Fallback";
+  if (engine === "policy_snapshot") return "Policy Snapshot";
+  if (engine === "prediction_cache") return "Prediction Cache";
+  return engine.replace(/_/g, " ");
 }
 
 function formatWeekRange(weekStart?: string, weekEnd?: string): string {
@@ -219,6 +245,45 @@ export default function DashboardPage() {
 
   const currentTierAmount = pricingSummary?.current_week ? Math.round(pricingSummary.current_week.premium_amount) : null;
   const nextTierAmount = pricingSummary?.next_week ? Math.round(pricingSummary.next_week.premium_amount) : null;
+
+  const liveOutlook = useMemo(() => {
+    const now = new Date();
+    const baseRisk = Math.max(0, Math.min(1, 1 - workabilityScore));
+    const nextRisk = Math.max(0, Math.min(1, pricingSummary?.next_week?.risk_score ?? baseRisk));
+    const signalPressure = Math.min(activeSignalCount, 6) * 0.02;
+
+    return Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date(now);
+      d.setDate(now.getDate() + idx);
+
+      const trendBlend = idx / 6;
+      const projectedRisk = Math.max(
+        0,
+        Math.min(
+          1,
+          baseRisk * (1 - trendBlend) + nextRisk * trendBlend + signalPressure * (idx < 2 ? 1 : 0.45),
+        ),
+      );
+
+      const riskBand = projectedRisk >= 0.6 ? "high" : projectedRisk >= 0.35 ? "medium" : "low";
+      const icon =
+        idx === 0 && workabilityStatus === "disrupted"
+          ? "🚨"
+          : riskBand === "high"
+            ? "🌩️"
+            : riskBand === "medium"
+              ? "🌤️"
+              : "✅";
+
+      return {
+        day: d.toLocaleDateString("en-IN", { weekday: "short" }),
+        isToday: idx === 0,
+        riskBand,
+        icon,
+        amount: premiumAmountFromRisk(projectedRisk),
+      };
+    });
+  }, [workabilityScore, pricingSummary?.next_week?.risk_score, activeSignalCount, workabilityStatus]);
 
   const refreshWalletLedger = async (token: string) => {
     const ledger = await apiGet<WalletLedgerResponse>("/wallet/ledger?limit=8", token);
@@ -606,6 +671,16 @@ export default function DashboardPage() {
                 ? `${formatWeekRange(pricingSummary.current_week.week_start, pricingSummary.current_week.week_end)} · ${pricingSummary.current_week.risk_tier} risk`
                 : "No active policy found for this week."}
             </p>
+            {pricingSummary?.current_week && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold uppercase bg-slate-200 text-slate-700">
+                  Source: {pricingSourceLabel(pricingSummary.current_week.source)}
+                </span>
+                <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold uppercase bg-blue-100 text-blue-700">
+                  Engine: {pricingEngineLabel(pricingSummary.current_week.engine)}
+                </span>
+              </div>
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <p className="text-[11px] uppercase tracking-wide text-ink-muted">Next Week (Projected)</p>
@@ -615,6 +690,21 @@ export default function DashboardPage() {
                 ? `${formatWeekRange(pricingSummary.next_week.week_start, pricingSummary.next_week.week_end)} · ${pricingSummary.next_week.risk_tier} risk`
                 : "Projection will appear after first risk evaluation."}
             </p>
+            {pricingSummary?.next_week && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold uppercase bg-slate-200 text-slate-700">
+                  Source: {pricingSourceLabel(pricingSummary.next_week.source)}
+                </span>
+                <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold uppercase bg-blue-100 text-blue-700">
+                  Engine: {pricingEngineLabel(pricingSummary.next_week.engine)}
+                </span>
+                {pricingSummary.next_week.model_version && (
+                  <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold uppercase bg-emerald-100 text-emerald-700">
+                    Model {pricingSummary.next_week.model_version}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -653,33 +743,35 @@ export default function DashboardPage() {
         </p>
       </motion.div>
 
-      {/* Weekly Forecast Strip */}
+      {/* Live Risk Outlook Strip */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
       >
-        <h3 className="text-sm font-semibold text-ink-primary mb-3">Weekly Forecast</h3>
+        <h3 className="text-sm font-semibold text-ink-primary mb-1">Live Risk Outlook</h3>
+        <p className="text-xs text-ink-muted mb-3">
+          Projected from current zone signals, workability trend, and next-week risk estimate.
+        </p>
         <div className="flex gap-3 overflow-x-auto hide-scrollbar snap-x snap-mandatory pb-2">
-          {weeklyForecast.map((day, idx) => {
-            const isToday = idx === 0;
+          {liveOutlook.map((day) => {
             const riskColor =
-              day.risk === "high" ? "bg-red-500" :
-              day.risk === "medium" ? "bg-amber" : "bg-green-500";
+              day.riskBand === "high" ? "bg-red-500" :
+              day.riskBand === "medium" ? "bg-amber" : "bg-green-500";
             return (
               <div
                 key={day.day}
                 className={`flex-shrink-0 w-20 rounded-xl p-3 text-center snap-start transition-all
-                  ${isToday
+                  ${day.isToday
                     ? "border-2 border-amber bg-amber-50 shadow-sm"
                     : "bg-white border border-gray-100"
                   }`}
               >
-                {isToday && (
+                {day.isToday && (
                   <span className="text-[10px] font-semibold text-amber block -mt-1 mb-1">Today</span>
                 )}
                 <span className="text-xs font-semibold text-ink-primary">{day.day}</span>
-                <span className="text-xl block my-1">{day.weather}</span>
+                <span className="text-xl block my-1">{day.icon}</span>
                 <span className={`inline-block w-2 h-2 rounded-full ${riskColor} mb-1`} />
                 <span className="text-xs text-ink-muted block">₹{day.amount}</span>
               </div>

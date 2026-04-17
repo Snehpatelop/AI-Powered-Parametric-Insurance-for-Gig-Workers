@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.config import settings
 from app.models.policy import Policy
 from app.models.premium_prediction import PremiumPrediction
 from app.models.partner import Partner
@@ -167,18 +168,23 @@ async def get_pricing_summary(
             "risk_tier": risk_engine.score_to_risk_tier(current_policy.risk_score),
             "status": current_policy.status,
             "source": "policy",
+            "engine": "policy_snapshot",
+            "model_version": settings.MODEL_VERSION,
         }
 
     next_risk_score: float | None = None
     next_premium_amount: float | None = None
     next_status = "projected"
     next_source = "live_estimate"
+    next_engine = "xgboost"
+    next_model_version: str | None = settings.MODEL_VERSION
 
     if next_policy is not None:
         next_risk_score = next_policy.risk_score
         next_premium_amount = next_policy.premium_amount
         next_status = next_policy.status
         next_source = "policy"
+        next_engine = "policy_snapshot"
     else:
         prediction_docs = await PremiumPrediction.find(
             PremiumPrediction.partner_id == partner.id,
@@ -190,6 +196,8 @@ async def get_pricing_summary(
             next_risk_score = prediction.risk_score
             next_premium_amount = prediction.premium_amount
             next_source = "prediction"
+            next_engine = "prediction_cache"
+            next_model_version = prediction.model_version
         else:
             try:
                 features = await risk_engine.extract_features(
@@ -197,10 +205,12 @@ async def get_pricing_summary(
                     partner.primary_zone_h3 or "",
                 )
                 next_risk_score = risk_engine.predict_risk_score(features)
+                next_engine = risk_engine.get_engine_mode()
                 _, next_premium_amount = risk_engine.score_to_premium(next_risk_score)
             except Exception:
                 baseline = current_payload["risk_score"] if current_payload else 0.35
                 next_risk_score = float(baseline)
+                next_engine = "rule_fallback"
                 _, next_premium_amount = risk_engine.score_to_premium(next_risk_score)
 
     next_payload = None
@@ -213,6 +223,8 @@ async def get_pricing_summary(
             "risk_tier": risk_engine.score_to_risk_tier(float(next_risk_score)),
             "status": next_status,
             "source": next_source,
+            "engine": next_engine,
+            "model_version": next_model_version,
             "note": "Next week pricing updates with live risk activity and may change before Monday.",
         }
 

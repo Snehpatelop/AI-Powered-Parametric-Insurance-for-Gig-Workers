@@ -164,6 +164,11 @@ class RiskEngine:
         # Rule-based fallback
         return self._rule_based_score(features)
 
+    def get_engine_mode(self) -> str:
+        """Return currently active inference mode for transparency surfaces."""
+        self._load_model()
+        return "xgboost" if self._model is not None else "rule_fallback"
+
     def _rule_based_score(self, features: dict) -> float:
         """Rule-based risk scoring when ML model is unavailable.
         Includes a +0.20 uncertainty penalty to ensure fail-closed safe state."""

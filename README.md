@@ -190,6 +190,8 @@ Every rider with an active policy in the affected zone gets credited automatical
 | 🚗 Road Saturation | > 85% | 0.12 | **₹30 / hour** |
 | 📱 Platform App Outage | API Down | 0.08 | **₹45 / hour** |
 
+Final payout uses an income-loss-aware blend (event rate + recent rider activity + disruption severity) with strict policy-linked floor/cap limits to keep claims fair and financially safe.
+
 ---
 
 ## 🏗️ Build Status
@@ -204,7 +206,7 @@ Every rider with an active policy in the affected zone gets credited automatical
 |---|---|---|
 | ⚙️ Workability Score Engine | ✅ **Built** | H3 hex grid + weighted formula, Redis cached, 15-min Celery updates |
 | 🤖 XGBoost Risk Engine | ✅ **Built** | Trained on 5-yr synthetic IMD + platform data · Sunday inference at 22:00 IST |
-| 🔍 FraudEye Detection System | ✅ **Built** | 4-check scoring pipeline · auto-blocks payouts above 0.7 fraud score |
+| 🔍 FraudEye Detection System | ✅ **Built** | 5-check scoring pipeline · auto-blocks payouts above 0.7 fraud score |
 | 🚀 FastAPI Backend | ✅ **Built** | 7 route modules · fully async · JWT HS256 + Email OTP auth |
 | 🗄️ MongoDB + Beanie ODM | ✅ **Built** | 9 document models · Motor async driver · Atlas free tier |
 | ⏱️ Celery Workers | ✅ **Built** | 8 background tasks · beat scheduler · 15-min polling cycle |
@@ -305,17 +307,18 @@ sequenceDiagram
 ## ✨ Key Features
 
 <details>
-<summary><b>🔍 FraudEye — 4-Check Fraud Detection System</b></summary>
+<summary><b>🔍 FraudEye — 5-Check Fraud Detection System</b></summary>
 
 <br/>
 
-Because payouts are **automatic**, fraud prevention is baked into every payout flow — not bolted on after the fact. FraudEye runs four checks before a single rupee moves.
+Because payouts are **automatic**, fraud prevention is baked into every payout flow — not bolted on after the fact. FraudEye runs five checks before a single rupee moves.
 
 | Check | Weight | Pass Condition | What It Blocks |
 |---|---|---|---|
-| GPS Zone Match | **35%** | Rider must be inside the disrupted H3 zone or adjacent within 750m | Remote rain payout claims |
-| Pre-Activity Window | **30%** | Must have been online ≥ 45 min in the 2 hrs before the event | Claim farming behavior |
-| Accelerometer Motion | **20%** | Device variance > 0.15 — stationary phone ≠ active rider | Idle device fraud |
+| Velocity Check | **25%** | No impossible travel between recent activity points | Teleport/fake-location abuse |
+| GPS Zone Match | **25%** | Rider must be inside disrupted H3 zone or adjacent | Remote-zone claims |
+| Pre-Activity Window | **20%** | Must be online ≥ 45 min in prior 2 hours | Claim farming behavior |
+| Accelerometer Motion | **15%** | Device variance > 0.15 | Idle device fraud |
 | Device Fingerprint | **15%** | One device ID = one account, no exceptions | Synthetic identity fraud |
 
 > **Fraud score > 0.7 → payout blocked + critical alert raised to admin dashboard.**
@@ -354,6 +357,8 @@ Every **Sunday at 22:00 IST**, the XGBoost model re-scores every rider and sets 
 > **Fairness hard cap:** Premium is always ≤ 2% of a rider's weekly earnings. The model can never price a rider out of protection.
 
 XGBoost fallback is **resilience-only**: a rule-based score is used only if the model artifact is missing or model loading/prediction fails.
+
+Pricing responses include transparent provenance fields (`source`, `engine`, `model_version`) so riders/admins can see whether values came from policy snapshot, prediction cache, or live inference.
 
 </details>
 

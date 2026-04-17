@@ -3,7 +3,7 @@ GridGuard AI — Payout Engine Service
 Full payout flow with SLA tracking (< 90 seconds)
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.config import settings
 from app.models.payout import Payout
@@ -22,6 +22,94 @@ from app.services.razorpay_payouts import (
 
 class PayoutEngine:
     """Handles the full payout lifecycle with SLA tracking."""
+
+    _PLATFORM_HOURLY_INCOME = {
+        "zomato": 150.0,
+        "swiggy": 145.0,
+        "zepto": 160.0,
+        "blinkit": 155.0,
+        "other": 130.0,
+    }
+    _DEFAULT_ONLINE_HOURS = 4.0
+
+    async def _estimate_recent_online_hours(self, partner_id: str) -> float:
+        """Estimate recent activity from 24h online logs (5-min sampling cadence)."""
+        try:
+            from app.database import get_database
+
+            db = get_database()
+            window_start = datetime.utcnow() - timedelta(hours=24)
+            online_logs = await db["partner_activity_logs"].count_documents({
+                "partner_id": partner_id,
+                "logged_at": {"$gte": window_start},
+                "is_online": True,
+            })
+
+            if online_logs <= 0:
+                return self._DEFAULT_ONLINE_HOURS
+
+            return round((online_logs * 5) / 60.0, 2)
+        except Exception:
+            return self._DEFAULT_ONLINE_HOURS
+
+    def _estimate_hourly_income(self, platform: str | None) -> float:
+        """Approximate city-agnostic earnings proxy used only for payout scaling."""
+        key = (platform or "other").strip().lower()
+        return self._PLATFORM_HOURLY_INCOME.get(key, self._PLATFORM_HOURLY_INCOME["other"])
+
+    def _severity_factor(self, severity: float) -> float:
+        bounded = max(0.0, min(float(severity), 1.0))
+        return round(0.9 + bounded * 0.45, 4)
+
+    async def _calculate_payout_amount(
+        self,
+        *,
+        partner: Partner,
+        policy: Policy,
+        grid_event: GridEvent,
+        duration_hours: float,
+        rate: float,
+    ) -> tuple[float, dict]:
+        """
+        Blend event-rate payout with an income-loss proxy while keeping strict safety bounds.
+        """
+        duration = max(float(duration_hours), 0.5)
+        base_amount = duration * float(rate)
+
+        online_hours = await self._estimate_recent_online_hours(partner.id)
+        activity_factor = 0.85 + (min(online_hours, 10.0) / 10.0) * 0.45
+        activity_factor = max(0.80, min(activity_factor, 1.30))
+
+        severity_factor = self._severity_factor(grid_event.severity)
+        hourly_income = self._estimate_hourly_income(partner.platform)
+
+        exposure_hours = max(min(duration, max(online_hours, 1.0)), 0.5)
+        income_loss_proxy = exposure_hours * hourly_income * severity_factor
+        income_coverage_amount = income_loss_proxy * 0.32
+
+        adjusted_parametric = base_amount * activity_factor * severity_factor
+        blended_amount = (adjusted_parametric * 0.65) + (income_coverage_amount * 0.35)
+
+        payout_floor = max(base_amount * 0.60, rate * 0.50)
+        payout_cap = max(base_amount * 2.25, float(policy.premium_amount) * 6.0)
+        final_amount = round(min(max(blended_amount, payout_floor), payout_cap), 2)
+
+        breakdown = {
+            "base_amount": round(base_amount, 2),
+            "activity_factor": round(activity_factor, 4),
+            "severity_factor": round(severity_factor, 4),
+            "online_hours_proxy": round(online_hours, 2),
+            "estimated_hourly_income": round(hourly_income, 2),
+            "income_loss_proxy": round(income_loss_proxy, 2),
+            "income_coverage_amount": round(income_coverage_amount, 2),
+            "adjusted_parametric": round(adjusted_parametric, 2),
+            "blended_amount": round(blended_amount, 2),
+            "payout_floor": round(payout_floor, 2),
+            "payout_cap": round(payout_cap, 2),
+            "final_amount": final_amount,
+            "calculation_basis": "income_loss_parametric_v2",
+        }
+        return final_amount, breakdown
 
     async def trigger_payout(
         self,
@@ -102,7 +190,13 @@ class PayoutEngine:
 
         # 4. Calculate amount
         rate = workability_service.get_payout_rate(grid_event.event_type)
-        amount = duration_hours * rate
+        amount, payout_breakdown = await self._calculate_payout_amount(
+            partner=partner,
+            policy=policy,
+            grid_event=grid_event,
+            duration_hours=duration_hours,
+            rate=rate,
+        )
 
         # 5. Create payout (processing)
         payout = Payout(
@@ -112,6 +206,14 @@ class PayoutEngine:
             amount=amount,
             duration_hours=duration_hours,
             rate_per_hour=rate,
+            calculation_basis=payout_breakdown["calculation_basis"],
+            base_amount=payout_breakdown["base_amount"],
+            activity_factor=payout_breakdown["activity_factor"],
+            severity_factor=payout_breakdown["severity_factor"],
+            estimated_hourly_income=payout_breakdown["estimated_hourly_income"],
+            income_loss_proxy=payout_breakdown["income_loss_proxy"],
+            payout_floor=payout_breakdown["payout_floor"],
+            payout_cap=payout_breakdown["payout_cap"],
             provider=requested_provider,
             status="processing",
         )
@@ -192,8 +294,10 @@ class PayoutEngine:
             await manager.publish_to_redis(f"ws:partner:{partner_id}", {
                 "type": partner_event_type,
                 "amount": amount,
+                "base_amount": payout.base_amount,
                 "zone": grid_event.h3_cell,
                 "event_type": grid_event.event_type,
+                "calculation_basis": payout.calculation_basis,
                 "reference": reference,
                 "provider": payout.provider,
                 "provider_status": payout.provider_status,
@@ -209,7 +313,9 @@ class PayoutEngine:
                 "payout_id": payout.id,
                 "partner_id": partner_id,
                 "amount": amount,
+                "base_amount": payout.base_amount,
                 "event_type": grid_event.event_type,
+                "calculation_basis": payout.calculation_basis,
                 "provider": payout.provider,
                 "provider_status": payout.provider_status,
                 "timestamp": datetime.utcnow().isoformat(),
@@ -260,6 +366,9 @@ class PayoutEngine:
             "status": payout.status,
             "payout_id": payout.id,
             "amount": amount,
+            "base_amount": payout.base_amount,
+            "calculation_basis": payout.calculation_basis,
+            "breakdown": payout_breakdown,
             "reference": reference,
             "provider": payout.provider,
             "provider_status": payout.provider_status,

@@ -18,6 +18,14 @@ class Payout(Document):
     amount: float
     duration_hours: float
     rate_per_hour: float
+    calculation_basis: Optional[str] = None
+    base_amount: Optional[float] = None
+    activity_factor: Optional[float] = None
+    severity_factor: Optional[float] = None
+    estimated_hourly_income: Optional[float] = None
+    income_loss_proxy: Optional[float] = None
+    payout_floor: Optional[float] = None
+    payout_cap: Optional[float] = None
     provider: Literal["mock", "razorpay"] = "mock"
     provider_payout_id: Optional[str] = None
     provider_status: Optional[str] = None
