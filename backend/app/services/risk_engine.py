@@ -33,7 +33,9 @@ class RiskEngine:
         if self._loaded:
             return
 
-        model_path = settings.MODEL_PATH
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        model_path = os.path.join(base_dir, settings.MODEL_PATH)
+        
         if os.path.exists(model_path):
             try:
                 import joblib
@@ -43,8 +45,11 @@ class RiskEngine:
             except Exception as e:
                 print(f"⚠️  Failed to load risk model: {e}")
                 self._model = None
+                self._loaded = False
         else:
             print(f"⚠️  Risk model not found at {model_path}, using rule-based fallback")
+            self._model = None
+            self._loaded = False
 
     async def extract_features(self, partner_id: str, h3_cell: str) -> dict:
         """Extract risk features from MongoDB using raw Motor aggregation."""
@@ -160,12 +165,14 @@ class RiskEngine:
         return self._rule_based_score(features)
 
     def _rule_based_score(self, features: dict) -> float:
-        """Rule-based risk scoring when ML model is unavailable."""
+        """Rule-based risk scoring when ML model is unavailable.
+        Includes a +0.20 uncertainty penalty to ensure fail-closed safe state."""
         score = (
             0.3 * (1 - features.get("avg_workability_7d", 1.0))
             + 0.3 * min(features.get("zone_event_freq_30d", 0) / 20.0, 1.0)
             + 0.2 * (1 - min(features.get("partner_tenure_days", 30) / 365.0, 1.0))
             + 0.2 * features.get("city_risk_index", 0.0)
+            + 0.20  # Uncertainty penalty
         )
         return max(0.0, min(1.0, round(score, 4)))
 
