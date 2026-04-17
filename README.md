@@ -353,7 +353,7 @@ Every **Sunday at 22:00 IST**, the XGBoost model re-scores every rider and sets 
 
 > **Fairness hard cap:** Premium is always ≤ 2% of a rider's weekly earnings. The model can never price a rider out of protection.
 
-XGBoost fallback: if inference latency exceeds 500ms, a rule-based fallback using only zone workability and city risk index kicks in automatically.
+XGBoost fallback is **resilience-only**: a rule-based score is used only if the model artifact is missing or model loading/prediction fails.
 
 </details>
 
@@ -763,6 +763,14 @@ AI-Powered-Parametric-Insurance-for-Gig-Workers/
 4. Use shared production env vars across all services (Mongo, Redis, JWT, INTERNAL_API_BASE_URL, API keys).
 5. For `gridguard-api`, ensure CORS includes the Vercel domain.
 
+### ML Runtime Status (Production)
+
+- Backend image trains and packages the model during build (`RUN python scripts/train_risk_model.py`).
+- API startup checks model presence and auto-generates it if missing.
+- Inference path is active in onboarding/policy generation flows via `risk_engine.predict_risk_score(...)`.
+- Rule-based scoring remains as fail-safe fallback if model loading or prediction fails.
+- Latest production deploy logs confirm: `✅ Risk model found at /app/models/risk_model.pkl`.
+
 ---
 
 ## 🆚 Why GridGuard Wins
@@ -774,7 +782,7 @@ AI-Powered-Parametric-Insurance-for-Gig-Workers/
 | Income loss coverage | ✅ Yes — parametric | ⚠️ Partial | ❌ No | ❌ No |
 | Hyper-local 500m grid | ✅ Yes — H3 hex | ❌ City-level | ❌ No | ❌ No |
 | Dynamic weekly pricing | ✅ ML model, weekly | ❌ Fixed annual | N/A | ❌ Fixed |
-| AI fraud detection | ✅ On-device, 4-check | ⚠️ Basic | N/A | ❌ Manual |
+| AI fraud detection | ✅ On-device, 5-check | ⚠️ Basic | N/A | ❌ Manual |
 | Minimum premium | ✅ **₹12 / week** | ❌ ₹500+/month | ⚠️ Subsidised | ❌ ₹500+/month |
 | Mobile-first access | ✅ 100% mobile | ⚠️ App + docs | ✅ App | ❌ Office visit |
 
