@@ -15,8 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN chmod +x scripts/railway_start.sh
 
-# Create models directory
+# Create models directory and train model
 RUN mkdir -p models
+RUN python scripts/train_risk_model.py
 
 # Expose port
 EXPOSE 8000

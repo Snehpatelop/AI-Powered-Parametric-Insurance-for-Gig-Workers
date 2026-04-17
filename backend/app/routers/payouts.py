@@ -28,12 +28,17 @@ async def razorpay_webhook(
     """Handle Razorpay payout webhooks and sync payout lifecycle state."""
     raw_body = await request.body()
 
-    if settings.RAZORPAY_WEBHOOK_SECRET:
-        if not razorpay_payout_service.verify_signature(raw_body, x_razorpay_signature):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid Razorpay webhook signature",
-            )
+    if not settings.RAZORPAY_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Razorpay webhook secret not configured",
+        )
+
+    if not razorpay_payout_service.verify_signature(raw_body, x_razorpay_signature):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Razorpay webhook signature",
+        )
 
     try:
         payload = json.loads(raw_body.decode("utf-8") or "{}")
@@ -97,7 +102,7 @@ async def razorpay_webhook(
 async def trigger_payout(
     partner_id: str,
     grid_event_id: str,
-    duration_hours: float = 1.0,
+    duration_hours: float = Query(1.0, ge=0.5, le=24.0),
     _: bool = Depends(internal_only),
 ):
     """Trigger a payout (internal Celery task only)."""

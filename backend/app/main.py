@@ -4,6 +4,8 @@ Uses async lifespan context manager (NOT on_event)
 Includes WebSocket routes and all API routers
 """
 
+import os
+import subprocess
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -20,9 +22,27 @@ from app.core.rate_limiter import limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: init DB + Redis subscriber. Shutdown: close connections."""
+    """Startup: init DB + Redis subscriber + Risk Model. Shutdown: close connections."""
     # ── Startup ──
     print("🚀 GridGuard AI starting up...")
+    
+    # Check and generate ML model if missing
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    model_dir = os.path.join(base_dir, "models")
+    model_path = os.path.join(base_dir, settings.MODEL_PATH)
+    
+    if not os.path.exists(model_path):
+        print(f"⚠️ Risk model not found at {model_path}. Generating now...")
+        os.makedirs(model_dir, exist_ok=True)
+        try:
+            script_path = os.path.join(base_dir, "scripts", "train_risk_model.py")
+            subprocess.run(["python", script_path], cwd=base_dir, check=True)
+            print("✅ Risk model generated successfully on startup.")
+        except Exception as e:
+            print(f"❌ Failed to generate risk model on startup: {e}")
+    else:
+        print(f"✅ Risk model found at {model_path}")
+
     await init_db()
     print("✅ MongoDB connected & Beanie initialized")
 

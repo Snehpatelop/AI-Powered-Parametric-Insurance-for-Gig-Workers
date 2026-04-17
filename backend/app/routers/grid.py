@@ -800,7 +800,6 @@ async def ingest_event(
     }, default=str))
     await r.aclose()
 
-    # Trigger payout eligibility if disrupted
     payout_triggered = previous_score >= 0.40 and score < 0.40
     if payout_triggered:
         # Schedule Celery task (imported lazily to avoid circular imports)
@@ -808,7 +807,12 @@ async def ingest_event(
             from app.tasks.payout_eligibility import check_payout_eligibility
             check_payout_eligibility.delay(req.h3_cell, grid_event.id)
         except Exception as e:
-            print(f"⚠️  Celery task dispatch failed: {e}")
+            try:
+                import sentry_sdk
+                sentry_sdk.capture_exception(e)
+            except ImportError:
+                pass
+            print(f"🚨 CRITICAL ERROR: Celery task dispatch failed for event {grid_event.id}: {e}")
 
     return GridEventResponse(
         event_id=grid_event.id,
